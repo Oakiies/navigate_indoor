@@ -1,0 +1,58 @@
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.python-version
+.venv/
+venv/
+env/
+ENV/
+
+# Test, lint, and build caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.dev_ssl/
+
+# Runtime logs
+*.log
+
+# Generated runtime folders
+uploads/
+temp_frames/
+hloc_work_dir/
+
+# Generated localization / mapping outputs
+map_data/
+
+# Vendored dependency extras
+SuperGluePretrainedNetwork/.git/
+SuperGluePretrainedNetwork/.git-embedded-backup/
+SuperGluePretrainedNetwork/assets/
+
+# Root-level test videos
+/*.mov
+/*.MOV
+/*.mp4
+/*.MP4
+/*.avi
+/*.AVI

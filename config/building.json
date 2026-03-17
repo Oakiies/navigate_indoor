@@ -1,0 +1,225 @@
+{
+  "building_id": "main_building",
+  "name": "Indoor Navigation Building",
+  "default_floor": "floor5",
+  "floors": [
+    {
+      "id": "floor2",
+      "label": "Floor 2",
+      "order": 2,
+      "enabled": true,
+      "map_image": "map/floor2.jpg",
+      "graph_json": "json_map/floor2.json",
+      "data_dir": "map_data/result_floor2_6"
+    },
+    {
+      "id": "floor3",
+      "label": "Floor 3",
+      "order": 3,
+      "enabled": true,
+      "map_image": "map/floor3.jpg",
+      "graph_json": "json_map/floor3.json",
+      "data_dir": "map_data/result_floor3_6"
+    },
+    {
+      "id": "floor4",
+      "label": "Floor 4",
+      "order": 4,
+      "enabled": true,
+      "map_image": "map/floor4.jpg",
+      "graph_json": "json_map/floor4.json",
+      "data_dir": "map_data/result_floor4_5"
+    },
+    {
+      "id": "floor5",
+      "label": "Floor 5",
+      "order": 5,
+      "enabled": true,
+      "map_image": "map/floor5.jpg",
+      "graph_json": "json_map/floor5.json",
+      "data_dir": "map_data/result_floor5_6"
+    }
+  ],
+  "pending_floors": [
+    {
+      "id": "floor1",
+      "label": "Floor 1",
+      "order": 1,
+      "enabled": false,
+      "notes": "Waiting for map image, graph JSON, and localization assets."
+    },
+    {
+      "id": "floor6",
+      "label": "Floor 6",
+      "order": 6,
+      "enabled": false,
+      "map_image": "map/floor6.jpg",
+      "notes": "Map image exists, but graph_json is not available yet."
+    }
+  ],
+  "connector_groups": [
+    {
+      "id": "elevator_main",
+      "type": "elevator",
+      "label": "Main Elevator",
+      "accessible": true,
+      "weight_per_floor": 15,
+      "stops": [
+        {
+          "floor_id": "floor2",
+          "node_label": "Elevator 2"
+        },
+        {
+          "floor_id": "floor3",
+          "node_label": "Elevator 3"
+        },
+        {
+          "floor_id": "floor4",
+          "node_label": "Elevator 4"
+        },
+        {
+          "floor_id": "floor5",
+          "node_label": "Elevator 5"
+        }
+      ]
+    },
+    {
+      "id": "stair_main",
+      "type": "stairs",
+      "label": "Main Stairs",
+      "accessible": false,
+      "weight_per_floor": 20,
+      "stops": [
+        {
+          "floor_id": "floor1",
+          "node_label": "Stairs 1",
+          "enabled": false
+        },
+        {
+          "floor_id": "floor2",
+          "node_label": "Stairs 2"
+        },
+        {
+          "floor_id": "floor3",
+          "node_label": "Stairs 3"
+        },
+        {
+          "floor_id": "floor4",
+          "node_label": "Stairs 4"
+        },
+        {
+          "floor_id": "floor5",
+          "node_label": "Stairs 5"
+        }
+      ]
+    }
+  ],
+  "connector_links": [
+    {
+      "id": "elevator_2_3",
+      "group_id": "elevator_main",
+      "type": "elevator",
+      "accessible": true,
+      "weight": 15,
+      "from": {
+        "floor_id": "floor2",
+        "node_label": "Elevator 2"
+      },
+      "to": {
+        "floor_id": "floor3",
+        "node_label": "Elevator 3"
+      }
+    },
+    {
+      "id": "elevator_3_4",
+      "group_id": "elevator_main",
+      "type": "elevator",
+      "accessible": true,
+      "weight": 15,
+      "from": {
+        "floor_id": "floor3",
+        "node_label": "Elevator 3"
+      },
+      "to": {
+        "floor_id": "floor4",
+        "node_label": "Elevator 4"
+      }
+    },
+    {
+      "id": "elevator_4_5",
+      "group_id": "elevator_main",
+      "type": "elevator",
+      "accessible": true,
+      "weight": 15,
+      "from": {
+        "floor_id": "floor4",
+        "node_label": "Elevator 4"
+      },
+      "to": {
+        "floor_id": "floor5",
+        "node_label": "Elevator 5"
+      }
+    },
+    {
+      "id": "stairs_1_2",
+      "group_id": "stair_main",
+      "type": "stairs",
+      "accessible": false,
+      "enabled": false,
+      "weight": 20,
+      "from": {
+        "floor_id": "floor1",
+        "node_label": "Stairs 1"
+      },
+      "to": {
+        "floor_id": "floor2",
+        "node_label": "Stairs 2"
+      }
+    },
+    {
+      "id": "stairs_2_3",
+      "group_id": "stair_main",
+      "type": "stairs",
+      "accessible": false,
+      "weight": 20,
+      "from": {
+        "floor_id": "floor2",
+        "node_label": "Stairs 2"
+      },
+      "to": {
+        "floor_id": "floor3",
+        "node_label": "Stairs 3"
+      }
+    },
+    {
+      "id": "stairs_3_4",
+      "group_id": "stair_main",
+      "type": "stairs",
+      "accessible": false,
+      "weight": 20,
+      "from": {
+        "floor_id": "floor3",
+        "node_label": "Stairs 3"
+      },
+      "to": {
+        "floor_id": "floor4",
+        "node_label": "Stairs 4"
+      }
+    },
+    {
+      "id": "stairs_4_5",
+      "group_id": "stair_main",
+      "type": "stairs",
+      "accessible": false,
+      "weight": 20,
+      "from": {
+        "floor_id": "floor4",
+        "node_label": "Stairs 4"
+      },
+      "to": {
+        "floor_id": "floor5",
+        "node_label": "Stairs 5"
+      }
+    }
+  ]
+}

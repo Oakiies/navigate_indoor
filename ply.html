@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLY Point Cloud Viewer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@200;400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #040810;
+    --panel: rgba(6, 16, 38, 0.85);
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7b4fff;
+    --text: #c8dff5;
+    --muted: #3a5a7a;
+    --border: rgba(0, 212, 255, 0.2);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+  }
+
+  #canvas-container {
+    position: fixed; inset: 0;
+  }
+
+  #canvas-container canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Corner decorations */
+  .corner {
+    position: fixed;
+    width: 60px; height: 60px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .corner::before, .corner::after {
+    content: '';
+    position: absolute;
+    background: var(--accent);
+  }
+  .corner::before { width: 2px; height: 30px; }
+  .corner::after  { width: 30px; height: 2px; }
+  .corner.tl { top: 20px; left: 20px; }
+  .corner.tl::before { top: 0; left: 0; }
+  .corner.tl::after  { top: 0; left: 0; }
+  .corner.tr { top: 20px; right: 20px; }
+  .corner.tr::before { top: 0; right: 0; }
+  .corner.tr::after  { top: 0; right: 0; }
+  .corner.bl { bottom: 20px; left: 20px; }
+  .corner.bl::before { bottom: 0; left: 0; }
+  .corner.bl::after  { bottom: 0; left: 0; }
+  .corner.br { bottom: 20px; right: 20px; }
+  .corner.br::before { bottom: 0; right: 0; }
+  .corner.br::after  { bottom: 0; right: 0; }
+
+  /* Top bar */
+  #topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    padding: 0 80px;
+    background: linear-gradient(180deg, rgba(4,8,16,0.95) 0%, rgba(4,8,16,0) 100%);
+    z-index: 30;
+    gap: 24px;
+  }
+
+  #topbar .logo {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  #file-name {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    flex: 1;
+    text-align: center;
+  }
+
+  #point-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* Drop zone */
+  #drop-zone {
+    position: fixed; inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    background: radial-gradient(ellipse at center, rgba(0,212,255,0.04) 0%, rgba(4,8,16,0.97) 70%);
+    transition: opacity 0.4s ease;
+  }
+
+  #drop-zone.hidden { opacity: 0; pointer-events: none; }
+
+  .drop-ring {
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 212, 255, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin-bottom: 40px;
+    animation: pulse-ring 3s ease-in-out infinite;
+  }
+
+  .drop-ring::before {
+    content: '';
+    position: absolute;
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    border: 1px dashed rgba(0, 212, 255, 0.4);
+    animation: spin 20s linear infinite;
+  }
+
+  .drop-ring::after {
+    content: '';
+    position: absolute;
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    border: 1px solid rgba(123, 79, 255, 0.3);
+    animation: spin 12s linear infinite reverse;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,212,255,0.1), inset 0 0 40px rgba(0,212,255,0.03); }
+    50%       { box-shadow: 0 0 30px 8px rgba(0,212,255,0.08), inset 0 0 60px rgba(0,212,255,0.06); }
+  }
+
+  .drop-icon {
+    font-size: 48px;
+    opacity: 0.7;
+    z-index: 1;
+  }
+
+  .drop-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .drop-sub {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 32px;
+  }
+
+  .drop-btn {
+    position: relative;
+    padding: 10px 28px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent);
+    cursor: pointer;
+    overflow: hidden;
+    transition: color 0.3s, background 0.3s;
+  }
+  .drop-btn:hover { background: rgba(0,212,255,0.1); }
+  .drop-btn::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: -100%; width: 100%; height: 1px;
+    background: var(--accent);
+    animation: slide-line 2.5s ease-in-out infinite;
+  }
+  @keyframes slide-line { 0% { left: -100%; } 60%, 100% { left: 100%; } }
+
+  #file-input { display: none; }
+
+  /* Controls panel */
+  #controls {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    z-index: 30;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 10px 20px;
+    backdrop-filter: blur(12px);
+    clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+    transition: opacity 0.4s;
+  }
+  #controls.hidden { opacity: 0; pointer-events: none; }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ctrl-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .ctrl-row { display: flex; align-items: center; gap: 8px; }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 90px; height: 2px;
+    background: var(--muted);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .val-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .sep { width: 1px; height: 32px; background: var(--border); }
+
+  select {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 3px 6px;
+    cursor: pointer;
+    outline: none;
+  }
+  select option { background: #04080F; }
+
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    width: 28px; height: 28px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .icon-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(0,212,255,0.3);
+  }
+
+  /* Stats HUD */
+  #stats-hud {
+    position: fixed;
+    top: 70px; right: 28px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    z-index: 30;
+    line-height: 1.8;
+    text-align: right;
+    transition: opacity 0.4s;
+  }
+  #stats-hud.hidden { opacity: 0; }
+  #stats-hud span { color: var(--accent2); }
+
+  /* Loading overlay */
+  #loading {
+    position: fixed; inset: 0;
+    background: rgba(4,8,16,0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  #loading.active { opacity: 1; pointer-events: all; }
+
+  .loader-ring {
+    width: 60px; height: 60px;
+    border: 1px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 20px;
+  }
+  .loader-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+
+  /* Color legend */
+  #legend {
+    position: fixed;
+    right: 28px;
+    bottom: 90px;
+    width: 12px;
+    height: 120px;
+    z-index: 30;
+    transition: opacity 0.4s;
+  }
+  #legend.hidden { opacity: 0; }
+  #legend-bar {
+    width: 100%; height: 100%;
+    border-radius: 2px;
+  }
+  .legend-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: right;
+    margin-right: 18px;
+    position: absolute;
+    right: 0;
+  }
+  .legend-label.top { top: -2px; }
+  .legend-label.bot { bottom: -2px; }
+
+  /* Axis indicator */
+  #axis-label {
+    position: fixed;
+    bottom: 90px; left: 28px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    z-index: 30;
+    line-height: 1.8;
+    transition: opacity 0.4s;
+  }
+  #axis-label.hidden { opacity: 0; }
+  .ax { display: flex; align-items: center; gap: 6px; }
+  .ax-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Drag highlight */
+  body.dragging #drop-zone { opacity: 0.3; }
+  body.dragging-over { outline: 2px dashed var(--accent); }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<!-- Corner decorations -->
+<div class="corner tl"></div>
+<div class="corner tr"></div>
+<div class="corner bl"></div>
+<div class="corner br"></div>
+
+<!-- Top bar -->
+<div id="topbar">
+  <div class="logo">⬡ POINT CLOUD VIEWER</div>
+  <div id="file-name">— no file loaded —</div>
+  <div id="point-count"></div>
+</div>
+
+<!-- Drop zone -->
+<div id="drop-zone">
+  <div class="drop-ring">
+    <div class="drop-icon">⬡</div>
+  </div>
+  <div class="drop-title">Drop PLY File</div>
+  <div class="drop-sub">drag &amp; drop or browse to load ASCII .ply point cloud</div>
+  <button class="drop-btn" id="browse-btn">Browse File</button>
+  <input type="file" id="file-input" accept=".ply">
+</div>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="loader-ring"></div>
+  <div class="loader-text" id="loading-text">PARSING PLY DATA...</div>
+</div>
+
+<!-- Controls -->
+<div id="controls" class="hidden">
+  <div class="ctrl-group">
+    <div class="ctrl-label">Point Size</div>
+    <div class="ctrl-row">
+      <input type="range" id="size-slider" min="0.5" max="6" step="0.1" value="2">
+      <div class="val-display" id="size-val">2.0</div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Opacity</div>
+    <div class="ctrl-row">
+      <input type="range" id="opacity-slider" min="0.1" max="1" step="0.01" value="0.9">
+      <div class="val-display" id="opacity-val">0.90</div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Color Map</div>
+    <select id="colormap-select">
+      <option value="turbo">TURBO</option>
+      <option value="viridis">VIRIDIS</option>
+      <option value="plasma">PLASMA</option>
+      <option value="cool">COOL</option>
+      <option value="warm">WARM</option>
+      <option value="height">HEIGHT</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Auto Rotate</div>
+    <button class="icon-btn" id="rotate-btn" title="Toggle rotation">↻</button>
+  </div>
+  <div class="sep"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">Reset View</div>
+    <button class="icon-btn" id="reset-btn" title="Reset camera">⊕</button>
+  </div>
+  <div class="sep"></div>
+  <div class="ctrl-group">
+    <div class="ctrl-label">New File</div>
+    <button class="icon-btn" id="new-btn" title="Load new file">⊞</button>
+  </div>
+</div>
+
+<!-- Stats HUD -->
+<div id="stats-hud" class="hidden">
+  POINTS &nbsp;<span id="hud-pts">—</span><br>
+  X RANGE &nbsp;<span id="hud-x">—</span><br>
+  Y RANGE &nbsp;<span id="hud-y">—</span><br>
+  Z RANGE &nbsp;<span id="hud-z">—</span><br>
+</div>
+
+<!-- Color legend -->
+<div id="legend" class="hidden">
+  <div class="legend-label top" id="leg-max">—</div>
+  <canvas id="legend-bar" width="12" height="120"></canvas>
+  <div class="legend-label bot" id="leg-min">—</div>
+</div>
+
+<!-- Axis labels -->
+<div id="axis-label" class="hidden">
+  <div class="ax"><div class="ax-dot" style="background:#ff4444"></div>X AXIS</div>
+  <div class="ax"><div class="ax-dot" style="background:#44ff88"></div>Y AXIS</div>
+  <div class="ax"><div class="ax-dot" style="background:#4488ff"></div>Z AXIS (COLOR)</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── Color maps ────────────────────────────────────────────────────────────
+const COLORMAPS = {
+  turbo: (t) => {
+    const r = Math.min(1, Math.max(0, 0.1357 + t*(4.5847 + t*(-42.3916 + t*(130.435 + t*(-150.365 + t*59.381))))));
+    const g = Math.min(1, Math.max(0, 0.09167 + t*(2.1714 + t*(4.1017 + t*(-19.3347 + t*(14.3847 + t*(-3.4375)))))));
+    const b = Math.min(1, Math.max(0, 0.1666 + t*(3.0972 + t*(-14.4571 + t*(44.3764 + t*(-55.2936 + t*24.5872))))));
+    return [r, g, b];
+  },
+  viridis: (t) => {
+    const cs = [[0.267,0.004,0.329],[0.282,0.141,0.458],[0.253,0.265,0.530],[0.207,0.372,0.553],[0.164,0.471,0.558],[0.128,0.566,0.551],[0.134,0.659,0.518],[0.267,0.749,0.441],[0.478,0.821,0.318],[0.741,0.873,0.150],[0.993,0.906,0.144]];
+    const idx = t * (cs.length - 1); const i = Math.floor(idx); const f = idx - i;
+    const a = cs[Math.min(i, cs.length-1)]; const b = cs[Math.min(i+1, cs.length-1)];
+    return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f];
+  },
+  plasma: (t) => {
+    const cs = [[0.050,0.030,0.528],[0.267,0.004,0.615],[0.448,0.004,0.659],[0.601,0.089,0.634],[0.733,0.211,0.552],[0.844,0.341,0.449],[0.930,0.468,0.346],[0.981,0.598,0.239],[0.993,0.734,0.138],[0.965,0.871,0.084],[0.940,0.975,0.131]];
+    const idx = t * (cs.length - 1); const i = Math.floor(idx); const f = idx - i;
+    const a = cs[Math.min(i, cs.length-1)]; const b = cs[Math.min(i+1, cs.length-1)];
+    return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f];
+  },
+  cool: (t) => [t, 1-t, 1],
+  warm: (t) => {
+    const cs = [[0.0,0.0,0.8],[0.0,0.5,1.0],[0.0,1.0,0.8],[0.0,1.0,0.0],[0.8,1.0,0.0],[1.0,0.6,0.0],[1.0,0.0,0.0]];
+    const idx = t*(cs.length-1); const i=Math.floor(idx); const f=idx-i;
+    const a=cs[Math.min(i,cs.length-1)]; const b=cs[Math.min(i+1,cs.length-1)];
+    return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f];
+  },
+  height: (t) => {
+    if (t < 0.33) return [0, t*3*0.5+0.1, t*3*0.8+0.1];
+    if (t < 0.66) { const u=(t-0.33)/0.33; return [u*0.4, 0.5+u*0.3, 0.9-u*0.7]; }
+    const u=(t-0.66)/0.34; return [0.4+u*0.6, 0.8-u*0.5, 0.2-u*0.15];
+  }
+};
+
+function drawLegend(cmName) {
+  const canvas = document.getElementById('legend-bar');
+  const ctx = canvas.getContext('2d');
+  const h = canvas.height;
+  const fn = COLORMAPS[cmName] || COLORMAPS.turbo;
+  for (let y = 0; y < h; y++) {
+    const t = 1 - y / h;
+    const [r,g,b] = fn(t);
+    ctx.fillStyle = `rgb(${(r*255)|0},${(g*255)|0},${(b*255)|0})`;
+    ctx.fillRect(0, y, 12, 1);
+  }
+}
+
+// ─── PLY parser ────────────────────────────────────────────────────────────
+function parsePLY(text) {
+  const lines = text.split('\n');
+  let i = 0;
+  if (lines[i++].trim() !== 'ply') throw new Error('Not a PLY file');
+  let vertexCount = null;
+  const propNames = [];
+  while (i < lines.length) {
+    const l = lines[i++].trim();
+    if (l.startsWith('element vertex')) vertexCount = parseInt(l.split(/\s+/)[2]);
+    else if (l.startsWith('property')) propNames.push(l.split(/\s+/)[2]);
+    else if (l === 'end_header') break;
+  }
+  if (vertexCount === null) throw new Error('No vertex count in header');
+  const xi = propNames.indexOf('x'); const yi = propNames.indexOf('y'); const zi = propNames.indexOf('z');
+  if (xi < 0 || yi < 0 || zi < 0) throw new Error('No x/y/z properties found');
+
+  const xs = [], ys = [], zs = [];
+  const MAX = 300000;
+  const step = vertexCount > MAX ? Math.ceil(vertexCount / MAX) : 1;
+  for (let v = 0; v < vertexCount && i < lines.length; v++, i++) {
+    if (v % step !== 0) continue;
+    const parts = lines[i].trim().split(/\s+/);
+    if (parts.length < 3) continue;
+    xs.push(parseFloat(parts[xi]));
+    ys.push(parseFloat(parts[yi]));
+    zs.push(parseFloat(parts[zi]));
+  }
+  return { xs: new Float32Array(xs), ys: new Float32Array(ys), zs: new Float32Array(zs), original: vertexCount };
+}
+
+// ─── Three.js scene ─────────────────────────────────────────────────────────
+let renderer, scene, camera, points3d, animId;
+let isRotating = false;
+let currentCmap = 'turbo';
+let zMin, zMax;
+
+function initThree() {
+  const container = document.getElementById('canvas-container');
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x040810, 1);
+  container.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.001, 10000);
+  camera.position.set(0, 0, 5);
+
+  // Orbit controls (manual)
+  setupOrbit();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+}
+
+function buildPointCloud(xs, ys, zs, cmapName) {
+  if (points3d) { scene.remove(points3d); points3d.geometry.dispose(); points3d.material.dispose(); }
+
+  const n = xs.length;
+  const pos = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+
+  zMin = Infinity; zMax = -Infinity;
+  for (let i = 0; i < n; i++) { if (zs[i] < zMin) zMin = zs[i]; if (zs[i] > zMax) zMax = zs[i]; }
+  const zRange = zMax - zMin || 1;
+
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += xs[i]; cy += ys[i]; cz += zs[i]; }
+  cx /= n; cy /= n; cz /= n;
+
+  let maxD = 0;
+  for (let i = 0; i < n; i++) {
+    const d = Math.max(Math.abs(xs[i]-cx), Math.abs(ys[i]-cy), Math.abs(zs[i]-cz));
+    if (d > maxD) maxD = d;
+  }
+  const scale = 2 / (maxD || 1);
+  const fn = COLORMAPS[cmapName] || COLORMAPS.turbo;
+
+  for (let i = 0; i < n; i++) {
+    pos[i*3]   = (xs[i]-cx)*scale;
+    pos[i*3+1] = (ys[i]-cy)*scale;
+    pos[i*3+2] = (zs[i]-cz)*scale;
+    const t = (zs[i]-zMin)/zRange;
+    const [r,g,b] = fn(t);
+    col[i*3] = r; col[i*3+1] = g; col[i*3+2] = b;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+  const mat = new THREE.PointsMaterial({
+    size: parseFloat(document.getElementById('size-slider').value) * 0.006,
+    vertexColors: true,
+    transparent: true,
+    opacity: parseFloat(document.getElementById('opacity-slider').value),
+    sizeAttenuation: true,
+  });
+
+  points3d = new THREE.Points(geo, mat);
+  scene.add(points3d);
+
+  // Reset camera
+  camera.position.set(0, 0, 5);
+  camera.lookAt(0, 0, 0);
+  orbitState.target.set(0, 0, 0);
+  orbitState.spherical.set(5, Math.PI/2.5, Math.PI/6);
+  updateCameraFromSpherical();
+}
+
+function recolorCloud(cmapName) {
+  if (!points3d) return;
+  const pos = points3d.geometry.attributes.position;
+  const n = pos.count;
+  const col = new Float32Array(n * 3);
+  const fn = COLORMAPS[cmapName] || COLORMAPS.turbo;
+  const zRange = zMax - zMin || 1;
+  for (let i = 0; i < n; i++) {
+    const z = pos.getZ(i);
+    // map world z back to original z approx via stored data – reuse zMin/zMax
+    // Actually re-derive from geometry position.z which is normalized
+    const t = (z + 2) / 4; // rough –2..2 → 0..1 normalize
+    const [r,g,b] = fn(Math.min(1, Math.max(0, t)));
+    col[i*3]=r; col[i*3+1]=g; col[i*3+2]=b;
+  }
+  // Better: store original z array
+  if (window._originalZ) {
+    const zRange2 = zMax - zMin || 1;
+    for (let i = 0; i < n; i++) {
+      const t = (window._originalZ[i] - zMin) / zRange2;
+      const [r,g,b] = fn(Math.min(1,Math.max(0,t)));
+      col[i*3]=r; col[i*3+1]=g; col[i*3+2]=b;
+    }
+  }
+  points3d.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  points3d.geometry.attributes.color.needsUpdate = true;
+}
+
+// ─── Orbit controls ────────────────────────────────────────────────────────
+const orbitState = {
+  isDragging: false,
+  prevX: 0, prevY: 0,
+  spherical: new THREE.Spherical(5, Math.PI/2.5, Math.PI/6),
+  target: new THREE.Vector3(0,0,0),
+  panTarget: new THREE.Vector3(0,0,0),
+};
+
+function updateCameraFromSpherical() {
+  orbitState.spherical.radius = Math.max(0.1, orbitState.spherical.radius);
+  orbitState.spherical.phi = Math.max(0.05, Math.min(Math.PI-0.05, orbitState.spherical.phi));
+  const pos = new THREE.Vector3().setFromSpherical(orbitState.spherical).add(orbitState.target);
+  camera.position.copy(pos);
+  camera.lookAt(orbitState.target);
+}
+
+function setupOrbit() {
+  const el = renderer.domElement;
+  el.addEventListener('mousedown', e => {
+    orbitState.isDragging = true;
+    orbitState.prevX = e.clientX;
+    orbitState.prevY = e.clientY;
+    isRotating = false;
+    document.getElementById('rotate-btn').style.color = '';
+  });
+  window.addEventListener('mouseup', () => { orbitState.isDragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (!orbitState.isDragging) return;
+    const dx = e.clientX - orbitState.prevX;
+    const dy = e.clientY - orbitState.prevY;
+    orbitState.prevX = e.clientX;
+    orbitState.prevY = e.clientY;
+    if (e.shiftKey) {
+      const panSpeed = 0.003 * orbitState.spherical.radius;
+      const right = new THREE.Vector3(); const up = new THREE.Vector3();
+      camera.getWorldDirection(new THREE.Vector3()); 
+      right.crossVectors(camera.getWorldDirection(new THREE.Vector3()), camera.up).normalize();
+      up.copy(camera.up).normalize();
+      orbitState.target.addScaledVector(right, -dx * panSpeed);
+      orbitState.target.addScaledVector(up, dy * panSpeed);
+    } else {
+      orbitState.spherical.theta -= dx * 0.008;
+      orbitState.spherical.phi   -= dy * 0.008;
+    }
+    updateCameraFromSpherical();
+  });
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    orbitState.spherical.radius *= (1 + e.deltaY * 0.001);
+    updateCameraFromSpherical();
+  }, { passive: false });
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      orbitState.isDragging = true;
+      orbitState.prevX = e.touches[0].clientX;
+      orbitState.prevY = e.touches[0].clientY;
+    }
+  });
+  el.addEventListener('touchend', () => { orbitState.isDragging = false; });
+  el.addEventListener('touchmove', e => {
+    if (!orbitState.isDragging || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - orbitState.prevX;
+    const dy = e.touches[0].clientY - orbitState.prevY;
+    orbitState.prevX = e.touches[0].clientX;
+    orbitState.prevY = e.touches[0].clientY;
+    orbitState.spherical.theta -= dx * 0.01;
+    orbitState.spherical.phi   -= dy * 0.01;
+    updateCameraFromSpherical();
+  });
+}
+
+function animate() {
+  animId = requestAnimationFrame(animate);
+  if (isRotating && points3d) {
+    orbitState.spherical.theta += 0.004;
+    updateCameraFromSpherical();
+  }
+  renderer.render(scene, camera);
+}
+
+// ─── File loading ──────────────────────────────────────────────────────────
+let loadedXs, loadedYs, loadedZs;
+
+function loadFile(file) {
+  if (!file || !file.name.endsWith('.ply')) { alert('Please load an ASCII .ply file.'); return; }
+  const loading = document.getElementById('loading');
+  loading.classList.add('active');
+  document.getElementById('loading-text').textContent = 'READING FILE...';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('loading-text').textContent = 'PARSING PLY DATA...';
+    setTimeout(() => {
+      try {
+        const { xs, ys, zs, original } = parsePLY(e.target.result);
+        loadedXs = xs; loadedYs = ys; loadedZs = zs;
+        window._originalZ = zs;
+        document.getElementById('loading-text').textContent = 'BUILDING GEOMETRY...';
+        setTimeout(() => {
+          buildPointCloud(xs, ys, zs, currentCmap);
+          drawLegend(currentCmap);
+          // UI
+          const n = xs.length;
+          document.getElementById('file-name').textContent = file.name;
+          document.getElementById('point-count').textContent = n.toLocaleString() + ' pts';
+          document.getElementById('hud-pts').textContent = `${n.toLocaleString()} / ${original.toLocaleString()}`;
+          const fmt = v => v.toFixed(3);
+          document.getElementById('hud-x').textContent = `${fmt(Math.min(...xs))} → ${fmt(Math.max(...xs))}`;
+          document.getElementById('hud-y').textContent = `${fmt(Math.min(...ys))} → ${fmt(Math.max(...ys))}`;
+          document.getElementById('hud-z').textContent = `${fmt(zMin)} → ${fmt(zMax)}`;
+          document.getElementById('leg-max').textContent = zMax.toFixed(2);
+          document.getElementById('leg-min').textContent = zMin.toFixed(2);
+          // Show UI
+          document.getElementById('drop-zone').classList.add('hidden');
+          document.getElementById('controls').classList.remove('hidden');
+          document.getElementById('stats-hud').classList.remove('hidden');
+          document.getElementById('legend').classList.remove('hidden');
+          document.getElementById('axis-label').classList.remove('hidden');
+          loading.classList.remove('active');
+        }, 50);
+      } catch(err) {
+        loading.classList.remove('active');
+        alert('Error parsing PLY: ' + err.message);
+      }
+    }, 50);
+  };
+  reader.readAsText(file);
+}
+
+// ─── Controls wiring ────────────────────────────────────────────────────────
+document.getElementById('browse-btn').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+// Drag & drop
+const body = document.body;
+body.addEventListener('dragover', e => { e.preventDefault(); body.classList.add('dragging-over'); });
+body.addEventListener('dragleave', () => body.classList.remove('dragging-over'));
+body.addEventListener('drop', e => {
+  e.preventDefault();
+  body.classList.remove('dragging-over');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+document.getElementById('size-slider').addEventListener('input', e => {
+  document.getElementById('size-val').textContent = parseFloat(e.target.value).toFixed(1);
+  if (points3d) points3d.material.size = parseFloat(e.target.value) * 0.006;
+});
+
+document.getElementById('opacity-slider').addEventListener('input', e => {
+  document.getElementById('opacity-val').textContent = parseFloat(e.target.value).toFixed(2);
+  if (points3d) { points3d.material.opacity = parseFloat(e.target.value); points3d.material.needsUpdate = true; }
+});
+
+document.getElementById('colormap-select').addEventListener('change', e => {
+  currentCmap = e.target.value;
+  if (loadedXs) recolorCloud(currentCmap);
+  drawLegend(currentCmap);
+});
+
+document.getElementById('rotate-btn').addEventListener('click', () => {
+  isRotating = !isRotating;
+  document.getElementById('rotate-btn').style.color = isRotating ? 'var(--accent)' : '';
+  document.getElementById('rotate-btn').style.boxShadow = isRotating ? '0 0 8px var(--accent)' : '';
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  orbitState.spherical.set(5, Math.PI/2.5, Math.PI/6);
+  orbitState.target.set(0,0,0);
+  updateCameraFromSpherical();
+});
+
+document.getElementById('new-btn').addEventListener('click', () => {
+  document.getElementById('file-input').click();
+});
+
+// ─── Boot ───────────────────────────────────────────────────────────────────
+initThree();
+drawLegend('turbo');
+updateCameraFromSpherical();
+</script>
+</body>
+</html>

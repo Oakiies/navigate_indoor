@@ -1,0 +1,17 @@
+flask
+flask-cors
+opencv-python
+numpy
+networkx
+torch
+torchvision
+h5py
+pycolmap
+# hloc will be installed via: pip install git+https://github.com/cvg/Hierarchical-Localization
+# SuperGluePretrainedNetwork will be cloned manually to the project directory
+scipy
+matplotlib
+networkx
+Pillow
+packaging
+tqdm

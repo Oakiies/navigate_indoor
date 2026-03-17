@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indoor Navigation System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+    <!-- Background gradient -->
+    <div class="bg-gradient"></div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                        <path d="M20 5L35 15V25L20 35L5 25V15L20 5Z" stroke="url(#gradient)" stroke-width="2"
+                            fill="none" />
+                        <circle cx="20" cy="20" r="3" fill="url(#gradient)" />
+                        <defs>
+                            <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#667eea" />
+                                <stop offset="100%" style="stop-color:#764ba2" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <h1>Indoor Navigation</h1>
+                </div>
+                <div class="status-badge" id="systemStatus">
+                    <span class="status-dot"></span>
+                    <span>System Ready</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Left Panel - Controls -->
+            <div class="control-panel">
+                <div class="panel-section">
+                    <h2>📍 Navigation Setup</h2>
+
+                    <!-- Origin Selection -->
+                    <div class="form-group">
+                        <label for="originSelect">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <circle cx="8" cy="8" r="6" stroke="currentColor" fill="none" stroke-width="2" />
+                                <circle cx="8" cy="8" r="2" fill="currentColor" />
+                            </svg>
+                            Origin (Optional)
+                        </label>
+                        <select id="originSelect" class="select-input">
+                            <option value="">-- Auto-detect from video --</option>
+                        </select>
+                    </div>
+
+                    <!-- Destination Selection -->
+                    <div class="form-group">
+                        <label for="destinationSelect">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <path d="M8 0L8 12M8 12L4 8M8 12L12 8" stroke="currentColor" fill="none"
+                                    stroke-width="2" />
+                                <circle cx="8" cy="14" r="2" fill="currentColor" />
+                            </svg>
+                            Destination *
+                        </label>
+                        <select id="destinationSelect" class="select-input" required>
+                            <option value="">-- Select destination --</option>
+                        </select>
+                    </div>
+
+                    <!-- Frame Interval -->
+                    <div class="form-group">
+                        <label for="intervalInput">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                <circle cx="8" cy="8" r="6" stroke="currentColor" fill="none" stroke-width="2" />
+                                <path d="M8 4V8L11 11" stroke="currentColor" fill="none" stroke-width="2" />
+                            </svg>
+                            Frame Interval (seconds)
+                        </label>
+                        <input type="number" id="intervalInput" class="text-input" value="1.0" min="0.1" max="10"
+                            step="0.1">
+                        <small>Extract 1 frame every N seconds</small>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2>🎥 Video Upload</h2>
+
+                    <!-- Upload Zone -->
+                    <div class="upload-zone" id="uploadZone">
+                        <input type="file" id="videoInput" accept="video/*" hidden>
+                        <div class="upload-content">
+                            <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M24 16V32M16 24H32" />
+                                <rect x="8" y="8" width="32" height="32" rx="4" />
+                            </svg>
+                            <p class="upload-text">Drop video here or click to browse</p>
+                            <p class="upload-hint">MP4, AVI, MOV up to 500MB</p>
+                        </div>
+                        <div class="upload-progress" id="uploadProgress" style="display: none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <p id="progressText">Uploading...</p>
+                        </div>
+                    </div>
+
+                    <div class="uploaded-file" id="uploadedFile" style="display: none;">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M4 4h12v12H4z" />
+                        </svg>
+                        <span id="fileName"></span>
+                        <button class="btn-remove" id="removeFile">×</button>
+                    </div>
+                </div>
+
+                <!-- Video Preview -->
+                <div class="panel-section" id="videoSection" style="display: none;">
+                    <h2>📺 Video Preview</h2>
+                    <div class="video-container">
+                        <video id="videoPlayer" controls width="100%" style="border-radius: 8px; margin-bottom: 10px;">
+                            Your browser does not support the video tag.
+                        </video>
+                        <div class="video-controls">
+                            <span id="videoTime">00:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="startBtn" disabled>
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M5 3L17 10L5 17V3Z" />
+                        </svg>
+                        Start Navigation
+                    </button>
+                    <button class="btn btn-secondary" id="stopBtn" style="display: none;">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <rect x="4" y="4" width="12" height="12" />
+                        </svg>
+                        Stop
+                    </button>
+                    <button class="btn btn-secondary" id="exportBtn"
+                        style="display: none; background-color: #10b981; margin-top: 10px;">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M13 8V2H7V8H2L10 16L18 8H13Z" />
+                        </svg>
+                        Export Trajectory
+                    </button>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-panel" id="statsPanel" style="display: none;">
+                    <div class="stat-item">
+                        <span class="stat-label">Frames Processed</span>
+                        <span class="stat-value" id="frameCount">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Localization Time</span>
+                        <span class="stat-value" id="localizeTime">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Frame Extraction</span>
+                        <span class="stat-value" id="extractTime">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Total Latency</span>
+                        <span class="stat-value" id="processTime">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Network+Render</span>
+                        <span class="stat-value" id="networkTime">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Method</span>
+                        <span class="stat-value" id="method">-</span>
+                    </div>
+                    <div class="stat-item full-width"
+                        style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
+                        <span class="stat-label">Exact Position</span>
+                        <span class="stat-value small-text" id="exactPos">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Map Visualization -->
+            <div class="map-panel">
+                <div class="map-header">
+                    <h2>🗺️ Floor Plan</h2>
+                    <div class="map-controls">
+                        <button class="btn-icon" id="zoomIn" title="Zoom In">+</button>
+                        <button class="btn-icon" id="zoomOut" title="Zoom Out">−</button>
+                        <button class="btn-icon" id="resetView" title="Reset View">⟲</button>
+                    </div>
+                </div>
+
+                <div class="map-container" id="mapContainer">
+                    <canvas id="mapCanvas"></canvas>
+
+                    <!-- Legend -->
+                    <div class="map-legend">
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: #ef4444;"></span>
+                            <span>Current Position</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: #3b82f6;"></span>
+                            <span>Camera Direction</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: #10b981;"></span>
+                            <span>Navigation Direction</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-dot" style="background: #8b5cf6;"></span>
+                            <span>Path to Destination</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+
+</html>

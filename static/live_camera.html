@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Camera Localization</title>
+    <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #131b33;
+            --panel-2: #182346;
+            --line: #2a3d72;
+            --text: #e8eefc;
+            --subtext: #9fb0d9;
+            --ok: #2dd4bf;
+            --warn: #f59e0b;
+            --danger: #fb7185;
+            --lime: #84cc16;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at 15% 10%, #1c2f63 0%, transparent 30%),
+                radial-gradient(circle at 85% 85%, #1b4c56 0%, transparent 35%),
+                var(--bg);
+            min-height: 100vh;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 16px;
+            padding: 16px;
+            min-height: 100vh;
+        }
+
+        .stage {
+            position: relative;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            overflow: hidden;
+            background: #040713;
+            min-height: 70vh;
+        }
+
+        #cameraVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #050912;
+        }
+
+        .stage-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .overlay-right {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .stage-actions {
+            position: absolute;
+            right: 12px;
+            top: 56px;
+            display: flex;
+            gap: 8px;
+            z-index: 6;
+        }
+
+        .stage-btn {
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            padding: 7px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            color: #e2e8f0;
+            backdrop-filter: blur(8px);
+            background: rgba(15, 23, 42, 0.72);
+        }
+
+        .stage-btn.success {
+            border-color: rgba(45, 212, 191, 0.75);
+            background: rgba(6, 95, 70, 0.66);
+        }
+
+        .stage-btn.danger {
+            border-color: rgba(251, 113, 133, 0.75);
+            background: rgba(136, 19, 55, 0.66);
+        }
+
+        .stage-btn:disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+        }
+
+        .pill {
+            background: rgba(8, 14, 31, 0.8);
+            border: 1px solid #2f4a82;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-size: 13px;
+            line-height: 1.2;
+            color: var(--subtext);
+            backdrop-filter: blur(8px);
+        }
+
+        .pill.ok {
+            color: #9df3e4;
+            border-color: #2d9f8a;
+        }
+
+        .mini-map-wrap {
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            width: min(34vw, 340px);
+            aspect-ratio: 4 / 3;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #35578f;
+            background: rgba(7, 13, 28, 0.88);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+        }
+
+        #miniMapCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: linear-gradient(180deg, rgba(22, 33, 66, 0.95), rgba(14, 20, 42, 0.95));
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: calc(100vh - 32px);
+            overflow: auto;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        .sub {
+            color: var(--subtext);
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 13px;
+            color: #bfd0f5;
+        }
+
+        select,
+        input {
+            width: 100%;
+            border: 1px solid #345188;
+            border-radius: 10px;
+            background: #0c1530;
+            color: var(--text);
+            padding: 10px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        select:focus,
+        input:focus {
+            border-color: #5da3ff;
+            box-shadow: 0 0 0 2px rgba(93, 163, 255, 0.2);
+        }
+
+        .button-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        button {
+            border: 1px solid #3a5d95;
+            border-radius: 10px;
+            background: #122042;
+            color: var(--text);
+            padding: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.15s ease;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            border-color: #6caeff;
+            background: #162a56;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        #startCameraBtn {
+            background: #134e4a;
+            border-color: #1f9d8e;
+        }
+
+        #stopCameraBtn {
+            background: #4a1a26;
+            border-color: #be415e;
+        }
+
+        .card {
+            border: 1px solid #314973;
+            border-radius: 12px;
+            background: rgba(7, 13, 28, 0.75);
+            padding: 10px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .stat-key {
+            color: var(--subtext);
+        }
+
+        .stat-value {
+            text-align: right;
+            font-weight: 600;
+        }
+
+        .header-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .link {
+            color: #9dd2ff;
+            font-size: 13px;
+            text-decoration: none;
+        }
+
+        .link:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 1100px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+            .panel {
+                max-height: none;
+            }
+            .mini-map-wrap {
+                width: min(42vw, 280px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <section class="stage">
+            <video id="cameraVideo" autoplay playsinline muted></video>
+            <div class="stage-overlay">
+                <div id="cameraStatus" class="pill">Camera idle</div>
+                <div class="overlay-right">
+                    <div id="mapFloorPill" class="pill">Map: -</div>
+                    <div id="navStatus" class="pill">Waiting for frames</div>
+                </div>
+            </div>
+            <div class="stage-actions">
+                <button id="quickStartCameraBtn" class="stage-btn success" type="button">Start</button>
+                <button id="quickStopCameraBtn" class="stage-btn danger" type="button" disabled>Stop</button>
+            </div>
+            <div class="mini-map-wrap">
+                <canvas id="miniMapCanvas" width="640" height="480"></canvas>
+            </div>
+        </section>
+
+        <aside class="panel">
+            <div class="header-line">
+                <h1>Live Camera Localizer</h1>
+                <a class="link" href="/">Open Main Page</a>
+            </div>
+            <p class="sub">Capture camera frame, send to server, receive localization result, and visualize on mini map.</p>
+
+            <div class="row">
+                <label for="floorSelect">Floor Mode</label>
+                <select id="floorSelect">
+                    <option value="">Auto infer floor</option>
+                </select>
+            </div>
+
+            <div class="row">
+                <label for="destinationSelect">Destination (Optional)</label>
+                <select id="destinationSelect">
+                    <option value="">No destination</option>
+                </select>
+            </div>
+
+            <div class="row">
+                <label for="intervalInput">Send Interval (ms)</label>
+                <input id="intervalInput" type="number" min="200" max="5000" step="100" value="1200">
+            </div>
+
+            <div class="button-row">
+                <button id="startCameraBtn" type="button">Start Camera</button>
+                <button id="stopCameraBtn" type="button" disabled>Stop Camera</button>
+            </div>
+
+            <div class="card">
+                <div class="header-line">
+                    <strong>Latest Result</strong>
+                    <span id="resultTag" class="sub">No data</span>
+                </div>
+                <div class="stats">
+                    <div class="stat-key">Floor</div><div id="statFloor" class="stat-value">-</div>
+                    <div class="stat-key">Position (x, y)</div><div id="statXY" class="stat-value">-</div>
+                    <div class="stat-key">Yaw</div><div id="statYaw" class="stat-value">-</div>
+                    <div class="stat-key">Direction</div><div id="statDirection" class="stat-value">-</div>
+                    <div class="stat-key">Method</div><div id="statMethod" class="stat-value">-</div>
+                    <div class="stat-key">Inliers / Matches</div><div id="statMatch" class="stat-value">-</div>
+                    <div class="stat-key">Localize Time</div><div id="statTime" class="stat-value">-</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script src="/static/js/live_camera.js"></script>
+</body>
+</html>
