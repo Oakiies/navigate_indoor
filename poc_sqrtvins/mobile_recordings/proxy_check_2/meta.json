@@ -1,0 +1,7 @@
+{
+  "session": "proxy_check_2",
+  "started": "2026-08-26T12:36:58.138177",
+  "user_agent": "automated",
+  "destination": "508",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

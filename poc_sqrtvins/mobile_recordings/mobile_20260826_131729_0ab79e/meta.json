@@ -1,0 +1,7 @@
+{
+  "session": "mobile_20260826_131729_0ab79e",
+  "started": "2026-08-26T13:17:29.759275",
+  "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  "destination": "Fire Exit 1",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

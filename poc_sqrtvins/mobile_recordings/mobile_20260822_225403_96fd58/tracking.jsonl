@@ -1,0 +1,9 @@
+{"frame_count":1,"t_ms":14040.000000000002,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":589.2,"error":null}}
+{"frame_count":2,"t_ms":16523.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":334.7,"error":null}}
+{"frame_count":3,"t_ms":19023.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":443.4,"error":null}}
+{"frame_count":4,"t_ms":21525.000000000004,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":317.2,"error":null}}
+{"frame_count":5,"t_ms":24027.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":497.7,"error":null}}
+{"frame_count":6,"t_ms":26530.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":618.3,"error":null}}
+{"frame_count":7,"t_ms":29030.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":434.6,"error":null}}
+{"frame_count":8,"t_ms":34060.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":568.7,"error":null}}
+{"frame_count":9,"t_ms":36580.0,"tracking":{"mode":"LOCALIZE_FAILED","x":null,"y":null,"success":false,"num_inliers":0,"reproj_error":Infinity,"localize_ms":242.7,"error":null}}

@@ -1,0 +1,34 @@
+<!doctype html><html><body>
+<script>
+var logs = [];
+['log','warn','error'].forEach(function(k){
+  var o = console[k].bind(console);
+  console[k] = function(){ logs.push(k+':'+Array.prototype.join.call(arguments,' ')); o.apply(null, arguments); };
+});
+window.onerror = function(m,s,l){ logs.push('ERR:'+m+'@'+l); };
+</script>
+<iframe id="f" src="/" width="1280" height="800"></iframe>
+<script>
+setTimeout(function(){
+  var w = document.getElementById('f').contentWindow;
+  var out = [];
+  try {
+    // pull the child frame's own errors by re-checking its globals
+    out.push('AR='+(w.AR?'y':'n')+' ARWorld='+(w.ARWorld?'y':'n')+' THREE='+(w.THREE?'y':'n'));
+    var t = w.document.body.innerText || '';
+    var m = t.match(/undefined/gi);
+    out.push('undefined_in_text=' + (m ? m.length : 0));
+    // find elements literally containing "undefined"
+    var els = w.document.querySelectorAll('*');
+    var hits = [];
+    for (var i=0;i<els.length && hits.length<5;i++){
+      var e = els[i];
+      if (e.children.length===0 && /undefined/i.test(e.textContent||'')) {
+        hits.push((e.id||e.className||e.tagName)+':'+(e.textContent||'').trim().slice(0,60));
+      }
+    }
+    out.push('hits=' + (hits.join(' ~ ') || 'none'));
+  } catch(e){ out.push('X:'+e.message); }
+  document.title = 'C|' + out.join('|') + '|LOGS:' + logs.slice(0,6).join(' ~ ') + '|END';
+}, 5000);
+</script></body></html>

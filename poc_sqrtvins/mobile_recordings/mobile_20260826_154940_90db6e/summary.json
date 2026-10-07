@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "session": "mobile_20260826_154940_90db6e",
+  "motion_count": 0,
+  "orientation_count": 0,
+  "frame_count": 0,
+  "position_local_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "attitude_deg": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "innovation": null,
+  "measurement_weight": null,
+  "min_cov_eigenvalue": 0.006399999838322401,
+  "tracking": {
+    "mode": "WAITING_FOR_FIRST_FIX",
+    "x": null,
+    "y": null,
+    "drift_px": null,
+    "localize_attempted": false,
+    "localize_success": false
+  },
+  "saved_to": "D:\\wayfindar\\navigate_indoor\\poc_sqrtvins\\mobile_recordings\\mobile_20260826_154940_90db6e"
+}

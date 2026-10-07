@@ -1,0 +1,6 @@
+{
+  "session": "mobile_20260826_115029_3acc78",
+  "started": "2026-08-26T11:50:29.447217",
+  "user_agent": "automated-poc-check",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

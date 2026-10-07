@@ -1,0 +1,8 @@
+{
+  "session": "mobile_20260826_174847_1f7366",
+  "started": "2026-08-26T17:48:47.963417",
+  "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  "floor_id": "floor5",
+  "destination": "Fire Exit 1",
+  "note": "POC: MegaLoc/SuperPoint/LightGlue/PnP visual pose fused into SquareRootEKF"
+}

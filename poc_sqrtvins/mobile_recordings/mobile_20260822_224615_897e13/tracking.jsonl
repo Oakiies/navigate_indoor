@@ -1,0 +1,1 @@
+{"frame_count":1,"t_ms":1.0,"tracking":{"mode":"RELOCALIZE_REQUESTED","x":null,"y":null,"drift_px":null,"flow_points":0,"fix_count":0,"correction_count":0,"relocalize_count":1,"inliers":0,"reproj_error":null,"absolute_mode":"RELOCALIZE_FAILED","absolute_drift_px":null,"absolute_inliers":0,"localize_attempted":true,"localize_success":false,"localize_ms":3738.4}}

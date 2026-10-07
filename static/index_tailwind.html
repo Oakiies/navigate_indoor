@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Indoor Navigation System (SuperPoint+SuperGlue)</title>
+    <title>Indoor Navigation</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -84,6 +84,18 @@
         .toast {
             animation: slideIn 0.3s ease-out forwards;
         }
+
+        details > summary { list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] > summary .details-chevron { transform: rotate(90deg); }
+        .details-chevron { transition: transform 0.2s; }
+
+        #videoStage:fullscreen {
+            width: 100vw;
+            height: 100vh;
+            aspect-ratio: auto;
+            border-radius: 0;
+        }
     </style>
 </head>
 
@@ -106,24 +118,14 @@
                 </svg>
             </div>
             <div>
-                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">
-                    IndoorNav <span
-                        class="text-xs font-medium text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded-full ml-2">SuperPoint+SuperGlue</span>
-                </h1>
+                <h1 class="text-xl font-bold text-white">Indoor Navigation</h1>
+                <p class="text-xs text-slate-500">Vision-based localization</p>
             </div>
         </div>
         <div class="flex items-center gap-4">
-            <!-- Error Log Button -->
-            <button id="errorLogBtn"
-                class="relative p-2 rounded-lg bg-slate-800/50 hover:bg-slate-700/50 text-slate-400 hover:text-white transition-colors border border-white/5">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <div id="errorBadge"
-                    class="hidden absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white shadow-lg shadow-red-500/50 animate-pulse">
-                    0
-                </div>
+            <!-- Error Log Button (hidden, kept for JS compat) -->
+            <button id="errorLogBtn" class="hidden">
+                <div id="errorBadge" class="hidden">0</div>
             </button>
 
             <div id="systemStatus"
@@ -140,37 +142,16 @@
         <!-- Left Sidebar: Controls -->
         <aside class="w-[400px] flex flex-col gap-5 min-w-[400px] overflow-y-auto custom-scrollbar pr-2">
 
-            <!-- Navigation Setup -->
+            <!-- Step 1: Navigation Setup -->
             <div class="glass-panel p-5 rounded-2xl flex flex-col gap-4 shadow-xl">
-                <div class="flex items-center gap-2 text-indigo-300 mb-2">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                    </svg>
-                    <h2 class="font-semibold">Navigation Setup</h2>
-                </div>
-
-                <!-- Origin -->
-                <div class="space-y-1">
-                    <label class="text-xs font-medium text-slate-400 ml-1">Origin (Optional)</label>
-                    <div class="relative">
-                        <select id="originSelect"
-                            class="w-full bg-dark-lighter border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none appearance-none cursor-pointer hover:border-slate-600 transition-colors">
-                            <option value="">-- Auto-detect from video --</option>
-                        </select>
-                        <div class="absolute right-3 top-3 pointer-events-none text-slate-500">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </div>
-                    </div>
+                <div class="flex items-center gap-3 mb-1">
+                    <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">1</span>
+                    <h2 class="font-semibold text-slate-200">Set Destination</h2>
                 </div>
 
                 <!-- Destination -->
-                <div class="space-y-1">
-                    <label class="text-xs font-medium text-slate-400 ml-1">Destination <span
-                            class="text-accent">*</span></label>
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-slate-400 ml-1">Where do you want to go? <span class="text-accent">*</span></label>
                     <div class="relative">
                         <select id="destinationSelect"
                             class="w-full bg-dark-lighter border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-accent focus:border-accent outline-none appearance-none cursor-pointer hover:border-slate-600 transition-colors"
@@ -179,22 +160,18 @@
                         </select>
                         <div class="absolute right-3 top-3 pointer-events-none text-slate-500">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 9l-7 7-7-7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                             </svg>
                         </div>
                     </div>
-                    <div id="destinationFloorInfo"
-                        class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
-                        Floor will appear here after you select a destination
+                    <div id="destinationFloorInfo" class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
+                        Select a destination to see floor info
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div id="currentFloorInfo"
-                            class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
+                        <div id="currentFloorInfo" class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
                             Current floor: Auto-detect
                         </div>
-                        <div id="routeFloorInfo"
-                            class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
+                        <div id="routeFloorInfo" class="px-3 py-2 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-400">
                             Destination floor: -
                         </div>
                     </div>
@@ -202,34 +179,62 @@
 
                 <!-- Frame Interval -->
                 <div class="space-y-1">
-                    <label class="text-xs font-medium text-slate-400 ml-1">Frame Interval (sec)</label>
-                    <input type="number" id="intervalInput" value="1.0" min="0.1" max="10" step="0.1"
+                    <label class="text-xs font-medium text-slate-400 ml-1">Analysis Interval (seconds between frames)</label>
+                    <input type="number" id="intervalInput" value="1.5" min="0.1" max="10" step="0.1"
                         class="w-full bg-dark-lighter border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
                 </div>
 
-                <!-- Debug Toggle -->
-                <div class="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5 mt-2">
-                    <div class="flex items-center gap-2">
-                        <div class="p-1.5 rounded-lg bg-orange-500/20 text-orange-400">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            </svg>
+                <!-- Advanced Options (collapsed) -->
+                <details class="group">
+                    <summary class="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 cursor-pointer select-none list-none transition-colors">
+                        <svg class="details-chevron w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                        Advanced Options
+                    </summary>
+                    <div class="mt-3 flex flex-col gap-3 pl-1">
+                        <!-- Origin -->
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-slate-500 ml-1">Starting Location <span class="text-slate-600">(leave blank to auto-detect)</span></label>
+                            <div class="relative">
+                                <select id="originSelect"
+                                    class="w-full bg-dark-lighter border border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none appearance-none cursor-pointer hover:border-slate-600 transition-colors">
+                                    <option value="">-- Auto-detect from video --</option>
+                                </select>
+                                <div class="absolute right-3 top-3 pointer-events-none text-slate-500">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
                         </div>
-                        <span class="text-sm font-medium text-slate-200">Enable Debug Mode</span>
+
+                        <!-- Debug Toggle -->
+                        <div class="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
+                            <div class="flex items-center gap-2">
+                                <div class="p-1.5 rounded-lg bg-orange-500/20 text-orange-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    </svg>
+                                </div>
+                                <span class="text-sm font-medium text-slate-300">Debug Mode</span>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="debugMode" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-orange-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
+                            </label>
+                        </div>
                     </div>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="debugMode" class="sr-only peer">
-                        <div
-                            class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-orange-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500">
-                        </div>
-                    </label>
-                </div>
+                </details>
             </div>
 
-            <!-- Video Upload -->
+            <!-- Step 2: Video Upload -->
+            <div class="flex items-center gap-3 px-1">
+                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">2</span>
+                <h2 class="font-semibold text-slate-200 text-sm">Upload Walking Video</h2>
+            </div>
             <div class="relative">
                 <div id="uploadZone"
                     class="glass-panel p-8 rounded-2xl border-2 border-dashed border-slate-600 hover:border-indigo-500 hover:bg-slate-800/50 transition-all cursor-pointer group flex flex-col items-center justify-center gap-4 text-center">
@@ -274,6 +279,7 @@
             <!-- Video Preview Container -->
             <div id="videoSection" class="hidden glass-panel p-4 rounded-2xl">
                 <div
+                    id="videoStage"
                     class="relative rounded-xl overflow-hidden bg-black aspect-video border border-slate-700 shadow-2xl">
 
                     <!-- Video Player -->
@@ -283,8 +289,35 @@
                     <div id="ar-container"
                         class="absolute inset-0 z-10 pointer-events-none flex items-center justify-center"></div>
 
-                    <div class="absolute top-2 right-2 px-2 py-1 bg-black/70 rounded text-xs font-mono text-white z-20"
-                        id="videoTime">00:00</div>
+                    <!-- Minimal Tailwind instruction card; text is updated by ar_view.js. -->
+                    <div id="ar-instruction-card"
+                        class="hidden absolute top-[5%] left-1/2 -translate-x-1/2 z-20 flex min-w-[240px] justify-center rounded-3xl border border-white/25 bg-white/10 px-7 py-4 text-center shadow-[0_8px_32px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-1 ring-white/10">
+                        <span>
+                            <span id="ar-instruction-thai" class="block text-2xl font-bold leading-tight tracking-wide text-emerald-300">ตรงไป</span>
+                            <span id="ar-instruction-english" class="mt-1 block text-sm font-semibold leading-tight tracking-[0.16em] text-emerald-100/85">GO STRAIGHT</span>
+                        </span>
+                    </div>
+
+                    <div class="absolute top-2 right-2 z-30 flex items-center gap-1.5">
+                        <div class="px-2 py-1 bg-black/50 rounded text-xs font-mono text-white/90 backdrop-blur-sm"
+                            id="videoTime">00:00</div>
+                        <button id="fullscreenVideoBtn" type="button" disabled
+                            class="p-1.5 rounded-lg bg-black/50 text-white/90 backdrop-blur-sm transition hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-40"
+                            title="View larger" aria-label="View video larger">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 3H5a2 2 0 00-2 2v3m13-5h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3m13 5h3a2 2 0 002-2v-3" />
+                            </svg>
+                        </button>
+                        <button id="downloadVideoBtn" type="button" disabled
+                            class="p-1.5 rounded-lg bg-black/50 text-white/90 backdrop-blur-sm transition hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-40"
+                            title="Download video" aria-label="Download video">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                        </button>
+                    </div>
                     <button id="removeFile"
                         class="absolute top-2 left-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-lg text-white transition-colors z-20">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -295,14 +328,11 @@
                 </div>
             </div>
 
-            <!-- Import Three.js as module -->
-            <script type="importmap">
-              {
-                "imports": {
-                  "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-                }
-              }
-            </script>
+            <!-- Step 3: Start Navigation -->
+            <div class="flex items-center gap-3 px-1">
+                <span class="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">3</span>
+                <h2 class="font-semibold text-slate-200 text-sm">Start Navigation</h2>
+            </div>
 
             <!-- Action Buttons -->
             <div class="grid grid-cols-2 gap-3">
@@ -842,10 +872,12 @@
         </div>
     </div>
 
+    <script src="/static/vendor/three.min.js"></script>
+    <script src="/static/js/ar_view.js"></script>
+    <script src="/static/js/ar_world.js"></script>
     <script src="/static/js/main.js"></script>
     <script src="/static/js/debug_compare.js"></script>
     <script src="/static/js/debug_gallery.js"></script>
-    <script type="module" src="/static/js/ar_view.js"></script>
 </body>
 
 </html>

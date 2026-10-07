@@ -1,0 +1,1 @@
+{"frame_count":1,"t_ms":61.000000000000455,"tracking":{"mode":"NAVIGATE_INDOOR_LOCALIZE_FAILED","localize_success":false,"floor_id":"floor5","method":null,"num_inliers":0,"num_matches":0,"inlier_ratio":0.0,"reproj_error":Infinity,"localize_ms":415.2,"error":"Localization failed"}}

@@ -1,6 +1,7 @@
 // ==================== Global State ====================
 const state = {
     uploadedVideo: null,
+    isPreAugmentedDemo: false,
     rooms: [],
     roomsByFloor: {},
     floors: [],
@@ -54,10 +55,6 @@ async function parseResponseSafely(response) {
 }
 
 // ==================== Initialize ====================
-window.onerror = function (msg, url, line, col, error) {
-    alert("Error: " + msg + "\nurl: " + url + "\nline: " + line);
-    return false;
-};
 
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('🚀 Indoor Navigation System - Initializing...');
@@ -79,6 +76,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Setup event listeners
     setupEventListeners();
+
+    // Load the bundled AR-rendered walking video so the app is demo-ready
+    // immediately after the page finishes initializing.
+    loadDemoVideo();
 
     console.log('✓ System initialized');
 });
@@ -466,12 +467,66 @@ function setupEventListeners() {
     if (removeFileBtn) {
         removeFileBtn.addEventListener('click', () => {
             state.uploadedVideo = null;
+            state.isPreAugmentedDemo = false;
             const uploadedFile = document.getElementById('uploadedFile');
             const uploadZone = document.getElementById('uploadZone');
+            const videoPlayer = document.getElementById('videoPlayer');
+            const fullscreenVideoBtn = document.getElementById('fullscreenVideoBtn');
+            const downloadVideoBtn = document.getElementById('downloadVideoBtn');
             if (uploadedFile) uploadedFile.style.display = 'none';
             if (uploadZone) uploadZone.style.display = 'block';
             if (videoInput) videoInput.value = '';
+            if (videoPlayer) {
+                videoPlayer.pause();
+                videoPlayer.onerror = null;
+                videoPlayer.removeAttribute('src');
+                videoPlayer.load();
+                delete videoPlayer.dataset.downloadName;
+            }
+            if (fullscreenVideoBtn) fullscreenVideoBtn.disabled = true;
+            if (downloadVideoBtn) downloadVideoBtn.disabled = true;
             updateStartButton();
+        });
+    }
+
+    // Video preview actions: show the AR layer at full size or download the
+    // uploaded source video currently used by the navigation session.
+    const videoStage = document.getElementById('videoStage');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const fullscreenVideoBtn = document.getElementById('fullscreenVideoBtn');
+    const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+
+    if (fullscreenVideoBtn && videoStage) {
+        fullscreenVideoBtn.addEventListener('click', async () => {
+            try {
+                if (document.fullscreenElement === videoStage) {
+                    await document.exitFullscreen();
+                } else if (videoStage.requestFullscreen) {
+                    await videoStage.requestFullscreen();
+                }
+            } catch (error) {
+                console.warn('Could not change video fullscreen state:', error);
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const active = document.fullscreenElement === videoStage;
+            fullscreenVideoBtn.title = active ? 'Exit larger view' : 'View larger';
+            fullscreenVideoBtn.setAttribute('aria-label', active ? 'Exit larger view' : 'View video larger');
+        });
+    }
+
+    if (downloadVideoBtn) {
+        downloadVideoBtn.addEventListener('click', () => {
+            const href = videoPlayer?.currentSrc || videoPlayer?.src;
+            if (!href) return;
+
+            const link = document.createElement('a');
+            link.href = href;
+            link.download = videoPlayer.dataset.downloadName || state.uploadedVideo || 'navigation-video.mp4';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
         });
     }
 
@@ -492,6 +547,20 @@ function setupEventListeners() {
     if (startBtn) startBtn.addEventListener('click', startNavigation);
     if (stopBtn) stopBtn.addEventListener('click', stopNavigation);
     if (exportBtn) exportBtn.addEventListener('click', exportTrajectory);
+
+    // AR view-mode toggle (AR Path ribbon vs Standard HUD bar)
+    document.querySelectorAll('.ar-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.dataset.armode;
+            if (window.AR) window.AR.setMode(mode);
+            document.querySelectorAll('.ar-mode-btn').forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('bg-indigo-600', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('text-slate-300', !active);
+            });
+        });
+    });
 
     // Map controls
     const zoomIn = document.getElementById('zoomIn');
@@ -703,7 +772,56 @@ function renderErrorLog() {
 }
 
 // ==================== Video Upload ====================
+function loadDemoVideo() {
+    const videoPlayer = document.getElementById('videoPlayer');
+    const videoSection = document.getElementById('videoSection');
+    const uploadedFile = document.getElementById('uploadedFile');
+    const uploadZone = document.getElementById('uploadZone');
+    const fileName = document.getElementById('fileName');
+    const fullscreenVideoBtn = document.getElementById('fullscreenVideoBtn');
+    const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+
+    if (!videoPlayer || !videoSection) return;
+
+    state.uploadedVideo = '__demo_ar__.mp4';
+    state.isPreAugmentedDemo = true;
+
+    if (uploadZone) uploadZone.style.display = 'none';
+    if (uploadedFile) uploadedFile.style.display = 'flex';
+    if (fileName) fileName.textContent = 'AR Demo — Floor 5: Elevator 5 → Fire Exit 1';
+    if (fullscreenVideoBtn) fullscreenVideoBtn.disabled = false;
+    if (downloadVideoBtn) downloadVideoBtn.disabled = false;
+
+    videoPlayer.preload = 'metadata';
+    videoPlayer.src = '/api/demo-video';
+    videoPlayer.dataset.downloadName = 'floor5_fire_exit_1_ar_demo.mp4';
+    videoPlayer.onerror = () => {
+        // Keep the normal upload flow available if the optional demo asset is
+        // missing from a checkout or has not finished rendering yet.
+        state.uploadedVideo = null;
+        state.isPreAugmentedDemo = false;
+        videoSection.style.display = 'none';
+        if (uploadedFile) uploadedFile.style.display = 'none';
+        if (uploadZone) uploadZone.style.display = 'flex';
+        updateStartButton();
+        console.warn('Bundled AR demo video could not be loaded');
+    };
+    videoPlayer.load();
+    videoSection.style.display = 'block';
+
+    // Preselect the route that was used to bake this demo, so it is ready to
+    // run immediately after the user presses Start Navigation.
+    const originSelect = document.getElementById('originSelect');
+    const destinationSelect = document.getElementById('destinationSelect');
+    setSelectValueByNameAndFloor(originSelect, 'Elevator 5', 'floor5');
+    setSelectValueByNameAndFloor(destinationSelect, 'Fire Exit 1', 'floor5');
+    state.destinationFloor = 'floor5';
+    updateDestinationFloorInfo();
+    updateStartButton();
+}
+
 async function handleVideoUpload(file) {
+    state.isPreAugmentedDemo = false;
     const uploadZone = document.getElementById('uploadZone');
     const uploadProgress = document.getElementById('uploadProgress');
     const progressFill = document.getElementById('progressFill');
@@ -746,6 +864,11 @@ async function handleVideoUpload(file) {
             // Set video source for preview
             const videoPlayer = document.getElementById('videoPlayer');
             videoPlayer.src = URL.createObjectURL(file);
+            videoPlayer.dataset.downloadName = file.name;
+            const fullscreenVideoBtn = document.getElementById('fullscreenVideoBtn');
+            const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+            if (fullscreenVideoBtn) fullscreenVideoBtn.disabled = false;
+            if (downloadVideoBtn) downloadVideoBtn.disabled = false;
             document.getElementById('videoSection').style.display = 'block';
 
             showToast('Video uploaded successfully', 'success');
@@ -819,11 +942,22 @@ async function startNavigation() {
         });
         const responseData = await parseResponseSafely(response);
 
-        // [NEW] Initialize AR
-        if (window.AR) {
-            window.AR.initAR();
-        } else {
-            console.warn("AR Module not loaded?");
+        // The bundled demo already contains the AR graphics in every frame.
+        // Do not add a second browser-rendered layer on top of it.
+        if (!state.isPreAugmentedDemo) {
+            if (window.AR) {
+                window.AR.initAR();
+            } else {
+                console.warn("AR Module not loaded?");
+            }
+            // World-registered floor layer. Init after AR.initAR() so its canvas
+            // is appended last and therefore sits above the stylized ribbon.
+            if (window.ARWorld) {
+                window.ARWorld.init(
+                    document.getElementById('ar-container'),
+                    document.getElementById('videoPlayer')
+                );
+            }
         }
 
         // [NEW] Show/Hide debug buttons based on mode
@@ -971,10 +1105,29 @@ function handleNavigationUpdate(data) {
             updateFloorStatusInfo();
             renderFloorPicker();
 
-            // [NEW] Update AR Arrow
-            if (window.AR && data.relative_bearing !== undefined) {
-                console.log(`🧭 AR bearing: ${data.relative_bearing.toFixed(1)}° | dir: ${data.direction?.toFixed(1)}° | orient: ${data.orientation?.toFixed(1)}°`);
-                window.AR.updateARDirection(data.relative_bearing);
+            // [NEW] Update AR overlay — steer the ribbon with the path-geometry
+            // bearing (ar_bearing) so it ignores noisy yaw; fall back to the
+            // legacy relative_bearing if the backend hasn't sent ar_bearing.
+            if (window.AR && !state.isPreAugmentedDemo) {
+                const arBearing = (data.ar_bearing !== undefined && data.ar_bearing !== null)
+                    ? data.ar_bearing : data.relative_bearing;
+                if (arBearing !== undefined) {
+                    window.AR.updateNav({
+                        bearing: arBearing,
+                        state: data.ar_state || 'navigating',
+                        path: data.ar_path,
+                        nextTurn: data.next_turn,        // {dir,dist} real corner ahead
+                        relBearing: data.relative_bearing, // heading vs path dir (for U-turn)
+                    });
+                }
+            }
+
+            // Pixel-registered floor layer. Driven by the real camera pose, so
+            // it is fed independently of the cues above and simply goes quiet
+            // (null) on any frame whose pose is not trustworthy — the 2D cue
+            // above keeps guiding regardless.
+            if (window.ARWorld && !state.isPreAugmentedDemo) {
+                window.ARWorld.update(data.ar_world || null);
             }
 
             // Update stats
@@ -1063,7 +1216,13 @@ function handleNavigationUpdate(data) {
             break;
 
         case 'error':
-            showToast(data.message || 'An error occurred', 'error');
+            // Per-frame localization misses carry a 'frame' key and are transient
+            // (tracking momentarily lost) — don't spam red error toasts for them.
+            if (data.frame !== undefined) {
+                console.log(`Tracking lost at frame ${data.frame} (transient)`);
+            } else {
+                showToast(data.message || 'An error occurred', 'error');
+            }
             break;
 
         case 'warning':

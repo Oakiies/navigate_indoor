@@ -1,0 +1,8 @@
+{
+  "session": "mobile_20260826_225448_72a9df",
+  "started": "2026-08-26T22:54:48.006780",
+  "user_agent": "codex-hor-frame-test",
+  "floor_id": "hor",
+  "destination": "",
+  "note": "POC: MegaLoc/SuperPoint/LightGlue/PnP visual pose fused into SquareRootEKF"
+}

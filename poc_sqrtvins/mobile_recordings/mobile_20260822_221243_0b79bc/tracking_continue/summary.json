@@ -1,0 +1,10 @@
+{
+  "session": "D:\\wayfindar\\navigate_indoor\\poc_sqrtvins\\mobile_recordings\\mobile_20260822_221243_0b79bc",
+  "frames": 9,
+  "first_frame_is_absolute_fix": true,
+  "localize_attempts": 8,
+  "successful_fixes": 1,
+  "drift_corrections": 0,
+  "relocalize_requests": 1,
+  "drift_threshold_px": 120.0
+}

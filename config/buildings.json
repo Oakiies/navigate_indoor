@@ -1,0 +1,10 @@
+{
+  "buildings": [
+    {
+      "id": "default",
+      "name": "IT Building",
+      "data_root": "."
+    }
+  ],
+  "default_building": "default"
+}

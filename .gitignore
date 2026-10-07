@@ -26,6 +26,8 @@ build/
 .vscode/
 .DS_Store
 Thumbs.db
+*.swp
+*~
 
 # Local environment and secrets
 .env
@@ -48,6 +50,20 @@ map_data/
 SuperGluePretrainedNetwork/.git/
 SuperGluePretrainedNetwork/.git-embedded-backup/
 SuperGluePretrainedNetwork/assets/
+
+# Embedded git of cloned vendor repos (keep the code, drop nested .git)
+megaloc/.git/
+hloc/.git/
+
+# Model weights / checkpoints (large binaries; download on demand)
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.safetensors
+SuperGluePretrainedNetwork/models/weights/
+
+# MegaLoc weights are cached under ~/.cache/huggingface (never in repo)
 
 # Root-level test videos
 /*.mov

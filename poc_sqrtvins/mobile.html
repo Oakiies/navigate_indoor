@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>sqrtVINS × WebNav Mobile POC</title>
+<style>
+  :root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0d1420;color:#e7edf7}
+  body{margin:0;max-width:none;padding:0;height:100dvh;overflow:hidden;background:#000}
+  h1{font-size:18px;margin:0}.sub{color:#c0cada;margin:2px 0 0;font-size:12px}
+  button{border:0;border-radius:10px;padding:12px 14px;margin:3px;background:#2563eb;color:white;font-weight:650;touch-action:manipulation}
+  button:disabled{background:#344154;color:#8491a3}.stop{background:#b83248}
+  video{position:fixed;inset:0;z-index:0;width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;object-fit:cover;background:#000;border-radius:0;margin:0}
+  #controls{position:fixed;z-index:5;top:58px;left:12px;margin:0;padding:8px;background:rgba(11,20,32,.78);backdrop-filter:blur(8px);border-color:#51647f}
+  #status{display:block;min-width:0;max-width:100%;line-height:1.35;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+  #telemetry{position:fixed;z-index:5;left:12px;bottom:12px;width:min(420px,calc(100vw - 24px));max-height:24dvh;margin:0;padding:0;background:transparent;border:0;box-shadow:none;text-shadow:0 1px 4px #000;overflow-y:auto;overflow-x:hidden}
+  #instructions{display:none}
+  #map-panel{position:fixed;z-index:5;top:12px;right:12px;width:min(230px,calc(100vw - 24px));margin:0;padding:0;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.72);color:#0f172a;overflow:hidden}
+  .map-panel-header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,.45);padding:8px 10px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#475569}
+  .map-panel-floor{border-radius:999px;background:#f1f5f9;padding:2px 7px;font-size:9px;font-weight:800;color:#334155}
+  #map-panel .muted{color:#475569}
+  .map-wrap{position:relative;width:100%;height:180px;background:#e2e8f0;overflow:hidden}
+  #map-image{width:100%;height:100%;display:block;object-fit:fill}
+  #map-trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  #ar-direction-wrap{position:fixed;z-index:6;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;pointer-events:none;color:#fff;text-align:center}
+  #ar-direction-label{font-size:14px;line-height:1;opacity:.8}
+  #ar-direction-card{display:inline-flex;align-items:center;gap:8px;min-height:0;max-width:calc(100vw - 32px);padding:8px 16px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(0,0,0,.35);box-shadow:none;backdrop-filter:blur(8px);color:#fff;pointer-events:none}
+  #ar-direction-icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
+  #ar-direction-text{font-size:clamp(18px,4.2vw,20px);font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+  #ar-overlay{position:fixed;inset:0;z-index:2;width:100vw;height:100dvh;pointer-events:none}
+  .card{background:#151f2e;border:1px solid #26354a;border-radius:12px;padding:12px;margin-top:12px}
+  .ok{color:#69e6a5}.warn{color:#ffd166}.muted{color:#9ba9bd}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#fff;margin:4px 0 0}
+  @media (max-width:600px){
+    #controls{right:12px;max-width:calc(100vw - 24px);box-sizing:border-box}
+    #controls button{max-width:100%;white-space:normal}
+  }
+
+  /* UI/UX Pro Max: mobile-first overlay system */
+  :root{
+    font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --surface:rgba(15,23,42,.86);--surface-border:rgba(148,163,184,.32);
+    --primary:#2563eb;--danger:#dc2626
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  body{overscroll-behavior:contain}
+  h1{font-size:clamp(16px,2.2vw,20px);letter-spacing:-.02em;font-weight:750}
+  .sub{color:#cbd5e1;line-height:1.35}
+  button{min-height:48px;margin:0;padding:11px 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:linear-gradient(180deg,#3b82f6,#2563eb);font:inherit;font-weight:700;cursor:pointer;box-shadow:0 5px 14px rgba(15,23,42,.28);transition:transform 160ms ease,filter 160ms ease,box-shadow 160ms ease}
+  button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  button:hover{filter:brightness(1.08);box-shadow:0 7px 18px rgba(15,23,42,.36)}
+  button:active{transform:scale(.98);filter:brightness(.96)}
+  button:focus-visible{outline:2px solid #93c5fd;outline-offset:3px}
+  button:disabled{background:#334155;border-color:rgba(255,255,255,.04);color:#94a3b8;box-shadow:none;cursor:not-allowed}
+  .stop{background:linear-gradient(180deg,#ef4444,var(--danger))}
+  .eyebrow{display:flex;align-items:center;gap:7px;margin-bottom:2px;color:#bfdbfe;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.16)}
+  #controls{top:auto;left:max(12px,env(safe-area-inset-left));right:auto;bottom:max(12px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px));max-width:none;margin:0;padding:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:var(--surface);border:1px solid var(--surface-border);border-radius:14px;backdrop-filter:blur(16px);box-shadow:0 12px 28px rgba(0,0,0,.3)}
+  #controls #grant,#controls #status{grid-column:1/-1}
+  #floor-control{grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0;color:#cbd5e1;font-size:12px;font-weight:700}
+  #floor-control select{min-width:0;flex:1;min-height:40px;padding:6px 8px;border:1px solid rgba(148,163,184,.35);border-radius:9px;background:#0f172a;color:#f8fafc;font:inherit;font-size:13px;font-weight:650}
+  #controls button{width:100%;min-height:44px;padding:8px 10px;font-size:13px;white-space:nowrap}
+  #status{display:flex;align-items:center;min-width:0;min-height:18px;padding:0 2px;color:#cbd5e1;font-size:11px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+  #status.ok{color:#86efac}#status.warn{color:#fde68a}
+  #telemetry{left:max(16px,env(safe-area-inset-left));bottom:max(150px,calc(134px + env(safe-area-inset-bottom)));width:min(420px,calc(100vw - 32px));padding:10px 12px;background:rgba(7,13,24,.74);border:1px solid rgba(148,163,184,.25);border-radius:14px;backdrop-filter:blur(12px);box-shadow:0 10px 26px rgba(0,0,0,.2);text-shadow:none}
+  #map-panel{top:max(80px,calc(68px + env(safe-area-inset-top)));right:max(16px,env(safe-area-inset-right));width:min(230px,calc(100vw - 24px));padding:0;border:1px solid rgba(255,255,255,.8);border-radius:16px;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+  #map-panel .muted{color:#475569}
+  .map-panel-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;font-size:13px;font-weight:800;letter-spacing:.01em}
+  .map-panel-floor{padding:3px 7px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:10px;font-weight:800;letter-spacing:.08em}
+  .map-wrap{height:180px;aspect-ratio:auto;margin-top:0;border-radius:0;box-shadow:none}
+  #ar-direction-wrap{top:max(68px,calc(54px + env(safe-area-inset-top)));gap:4px}
+  #ar-direction-label{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.86}
+  #ar-direction-card{top:auto;gap:8px;min-height:0;width:max-content;max-width:calc(100vw - 32px);padding:8px 16px;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.2);box-shadow:none;color:#fff}
+  #ar-direction-icon{width:24px;height:24px}
+  #ar-direction-text{line-height:1.2;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+  @media (max-width:600px){
+    #map-panel{width:min(230px,calc(100vw - 24px));padding:0}
+    #map-panel .muted{font-size:11px;line-height:1.3}
+    #controls{right:auto;left:max(12px,env(safe-area-inset-left));width:min(360px,calc(100vw - 24px))}
+    #telemetry{bottom:max(162px,calc(146px + env(safe-area-inset-bottom)));max-height:17dvh}
+  }
+  @media (orientation:landscape){
+    #controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #controls #grant{grid-column:auto}
+    #controls #status{grid-column:1/-1}
+    #map-panel{width:min(230px,calc(100vw - 24px))}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+    button:active{transform:none}
+  }
+</style>
+<body>
+  <div id="ar-direction-wrap">
+    <div id="ar-direction-label">Direction</div>
+    <div id="ar-direction-card" role="status" aria-live="polite">
+      <svg id="ar-direction-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 12 5l7 7M12 19V5"></path></svg>
+      <span id="ar-direction-text">Follow route</span>
+    </div>
+  </div>
+  <div id="controls" class="card" role="region" aria-label="Navigation controls">
+    <label id="floor-control" for="floor-select"><span>Floor</span><select id="floor-select" aria-label="Select floor"><option value="floor5">Floor 5</option></select></label>
+    <button id="grant" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"></path><circle cx="12" cy="12.5" r="3.2"></circle></svg><span>Grant access</span></button>
+    <button id="start" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 10 7-10 7z"></path></svg><span>Start session</span></button>
+    <button id="stop" type="button" class="stop" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span>Stop</span></button>
+    <div id="status" class="muted" role="status" aria-live="polite">Waiting for permission</div>
+  </div>
+  <div id="map-panel" class="card" role="region" aria-label="Live floor map">
+    <div class="map-panel-header"><span>Map Popup</span><span id="map-floor-label" class="map-panel-floor">F5</span></div>
+    <div class="map-wrap"><img id="map-image" alt="floor5 map"><canvas id="map-trail"></canvas></div>
+  </div>
+  <video id="video" autoplay playsinline muted aria-label="Live camera preview"></video>
+  <canvas id="ar-overlay"></canvas>
+  <div id="telemetry">
+    <div class="muted">Live filter status</div>
+    <pre id="output">No session yet</pre>
+  </div>
+  <div id="instructions" class="card muted">
+  Rotate the phone to landscape before pressing Start. The capture stream is
+  requested as 16:9 to match the mapping dataset. Use HTTPS (the link from the tunnel). Keep the phone still for a few
+    seconds after Start, then move/rotate it. Position is local dead-reckoning
+    only; saved frames are ready for a future visual pose front-end.
+  </div>
+<script>
+const $=s=>document.querySelector(s), video=$('#video'), output=$('#output'), status=$('#status');
+const mapImage=$('#map-image'), mapTrail=$('#map-trail');
+const arOverlay=$('#ar-overlay'), directionWrap=$('#ar-direction-wrap'), directionCard=$('#ar-direction-card'), directionIcon=$('#ar-direction-icon'), directionText=$('#ar-direction-text');
+const floorSelect=$('#floor-select'), mapFloorLabel=$('#map-floor-label');
+const canvas=document.createElement('canvas');
+const query=new URLSearchParams(location.search);
+const token=query.get('k')||'';
+const requestedFloor=query.get('floor_id')||query.get('floor')||'floor5';
+const requestedDestination=query.get('destination')||'';
+function api(path){
+  // Build an absolute same-origin URL.  Safari can report
+  // "The string did not match the expected pattern" when fetch receives a
+  // malformed relative URL after a tunnel/orientation transition.
+  const url=new URL(path,document.baseURI||window.location.href);
+  if(token)url.searchParams.set('k',token);
+  return url.href;
+}
+async function jsonResponse(response,label,options={}){
+  const text=await response.text();
+  const contentType=response.headers.get('content-type')||'unknown content type';
+  if(!text.trim()){
+    if(response.ok&&options.allowNonJsonOnSuccess)return {ok:true,warning:`${label} returned an empty response (HTTP ${response.status}, ${contentType})`};
+    throw Error(`${label} returned an empty response (HTTP ${response.status}, ${contentType})`);
+  }
+  let data;
+  try{data=JSON.parse(text)}catch(_){
+    const preview=text.replace(/\s+/g,' ').slice(0,120);
+    if(response.ok&&options.allowNonJsonOnSuccess)return {ok:true,warning:`${label} returned a non-JSON response (HTTP ${response.status}, ${contentType})${preview?' · '+preview:''}`};
+    throw Error(`${label} returned a non-JSON response (HTTP ${response.status}, ${contentType})${preview?' · '+preview:''}`);
+  }
+  if(!response.ok)throw Error(data.error||`${label} HTTP ${response.status}`);
+  return data;
+}
+let selectedFloor=requestedFloor, activeDestination='', floorReady=false, sensorsGranted=false, mapPoints=[], mapRoute=[], mapDestination=null, lastHeadingDeg=null, lastTracking=null;
+function updateStartEnabled(){$('#start').disabled=!(floorReady&&sensorsGranted)}
+function floorLabel(floor){return String(floor?.label||floor?.id||'').replace(/floor/i,'F').replace(/\s+/g,'')}
+function updateFloorMap(floorId,label){
+  selectedFloor=floorId||'floor5';
+  mapFloorLabel.textContent=floorLabel({id:selectedFloor,label:label||selectedFloor});
+  mapImage.alt=`${label||selectedFloor} map`;
+  mapImage.src=api('/map.png?floor_id='+encodeURIComponent(selectedFloor));
+  mapPoints=[];mapRoute=[];mapDestination=null;lastHeadingDeg=null;lastTracking=null;drawMap();
+}
+async function loadDestinations(floorId,preferred){
+  const r=await fetch(api('/api/destinations?floor_id='+encodeURIComponent(floorId)));
+  const data=await jsonResponse(r,'destinations');
+  const options=data.destinations||[];
+  const wanted=preferred&&options.some(item=>String(item.value).toLowerCase()===String(preferred).toLowerCase())
+    ? options.find(item=>String(item.value).toLowerCase()===String(preferred).toLowerCase())?.value
+    : ((floorId==='floor5'&&options.find(item=>String(item.value).toLowerCase()==='fire exit 1')?.value)||options[0]?.value||'');
+  activeDestination=wanted||'';
+}
+async function loadFloors(){
+  const r=await fetch(api('/api/floors'));const data=await jsonResponse(r,'floors');
+  const floors=(data.floors||[]).filter(f=>f.ready);
+  floorSelect.innerHTML='';
+  floors.forEach(f=>{const option=document.createElement('option');option.value=f.id;option.textContent=f.label;floorSelect.appendChild(option)});
+  const chosen=floors.some(f=>f.id===requestedFloor)?requestedFloor:(data.default_floor||floors[0]?.id||'floor5');
+  floorSelect.value=chosen;
+  const floor=floors.find(f=>f.id===chosen)||{};
+  updateFloorMap(chosen,floor.label);
+  await loadDestinations(chosen,chosen===requestedFloor?requestedDestination:'');
+}
+floorSelect.onchange=async()=>{
+  if(session)return;
+  const floor=floorSelect.options[floorSelect.selectedIndex];
+  try{updateFloorMap(floorSelect.value,floor?.textContent);await loadDestinations(floorSelect.value,'')}catch(e){status.textContent='Floor load failed: '+e;status.className='warn'}
+};
+  loadFloors().then(()=>{floorReady=true;updateStartEnabled()}).catch(e=>{status.textContent='Floor list failed: '+e;status.className='warn';floorReady=true;updateStartEnabled()});
+function resizeMap(){
+  const r=mapImage.getBoundingClientRect(), d=devicePixelRatio||1;
+  mapTrail.width=Math.max(1,Math.round(r.width*d));mapTrail.height=Math.max(1,Math.round(r.height*d));
+  mapTrail.style.width=r.width+'px';mapTrail.style.height=r.height+'px';
+  drawMap();
+}
+function drawMap(){
+  const ctx=mapTrail.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,mapTrail.width,mapTrail.height);
+  // WebNav MapCanvas uses a 500x500 viewBox and deliberately stretches the
+  // map image into it. Keep the same coordinate transform here.
+  const sx=mapTrail.width/500,sy=mapTrail.height/500,d=devicePixelRatio||1;
+  const pointXY=p=>Array.isArray(p)?[Number(p[0]),Number(p[1])]:[Number(p.x),Number(p.y)];
+  if(mapRoute.length>1){
+    ctx.save();ctx.lineWidth=7*d;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#2563eb';ctx.globalAlpha=.2;ctx.beginPath();
+    mapRoute.forEach((p,i)=>{const q=pointXY(p),x=q[0]*sx,y=q[1]*sy;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.restore();
+    ctx.save();ctx.lineWidth=3*d;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#2563eb';ctx.globalAlpha=1;ctx.setLineDash([7*d,5*d]);ctx.beginPath();
+    mapRoute.forEach((p,i)=>{const q=pointXY(p),x=q[0]*sx,y=q[1]*sy;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.restore();
+  }
+  const drawRouteMarker=(p,color,label,size)=>{
+    const q=pointXY(p),x=q[0]*sx,y=q[1]*sy,m=(sx+sy)/2,dot=Math.max(6,size*.82)*m;
+    ctx.save();ctx.shadowColor='rgba(15,23,42,.2)';ctx.shadowBlur=1.8*m;ctx.shadowOffsetY=1.5*m;
+    ctx.fillStyle='#fff';ctx.globalAlpha=.98;ctx.beginPath();ctx.arc(x,y,dot+2*m,0,Math.PI*2);ctx.fill();
+    ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,dot,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font=`700 ${Math.max(8,dot*1.08)}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,x,y+.5*m);
+    ctx.fillStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.arc(x-dot*.36,y-dot*.4,dot*.38,0,Math.PI*2);ctx.fill();ctx.restore();
+  };
+  if(mapRoute.length){
+    drawRouteMarker(mapRoute[0],'#16a34a','S',9);
+  }
+  if(mapDestination){
+    drawRouteMarker(mapDestination,'#ef4444','D',10);
+  }
+  if(mapPoints.length){
+    const p=mapPoints[mapPoints.length-1],x=p.x*sx,y=p.y*sy,m=(sx+sy)/2;
+    ctx.save();const halo=ctx.createRadialGradient(x,y,0,x,y,30*m);halo.addColorStop(0,'rgba(186,230,253,.55)');halo.addColorStop(.6,'rgba(96,165,250,.2)');halo.addColorStop(1,'rgba(96,165,250,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,30*m,0,Math.PI*2);ctx.fill();
+    const fan=(heading,spread,inner,outer,fill)=>{const a=heading-spread,b=heading+spread;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*outer*m,y+Math.sin(a)*outer*m);ctx.arc(x,y,outer*m,a,b);ctx.lineTo(x+Math.cos(b)*inner*m,y+Math.sin(b)*inner*m);ctx.arc(x,y,inner*m,b,a,true);ctx.closePath();ctx.fillStyle=fill;ctx.fill()};
+    if(lastHeadingDeg!=null&&Number.isFinite(lastHeadingDeg)){
+      const rad=Number(lastHeadingDeg)*Math.PI/180,tip=[x+Math.cos(rad)*43*m,y+Math.sin(rad)*43*m];
+      const far=ctx.createLinearGradient(x,y,tip[0],tip[1]);far.addColorStop(0,'rgba(96,165,250,.08)');far.addColorStop(.72,'rgba(56,189,248,.38)');far.addColorStop(1,'rgba(14,165,233,.16)');fan(rad,Math.PI/5.4,10,48,far);
+      const mid=ctx.createLinearGradient(x,y,tip[0],tip[1]);mid.addColorStop(0,'rgba(147,197,253,.15)');mid.addColorStop(.7,'rgba(59,130,246,.56)');mid.addColorStop(1,'rgba(37,99,235,.34)');fan(rad,Math.PI/8,8,38,mid);
+      const core=ctx.createLinearGradient(x,y,tip[0],tip[1]);core.addColorStop(0,'rgba(219,234,254,.52)');core.addColorStop(.8,'rgba(37,99,235,.78)');core.addColorStop(1,'rgba(29,78,216,.65)');fan(rad,Math.PI/12,7,29,core);
+      fan(rad+2.28,Math.PI/26,4,11,'rgba(219,234,254,.9)');fan(rad-2.28,Math.PI/26,4,11,'rgba(219,234,254,.9)');fan(rad,Math.PI/26,4,15,'rgba(191,219,254,.96)');
+      ctx.fillStyle='#fff';ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.8*d;ctx.beginPath();ctx.arc(x,y,11.5*m,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#2563eb';ctx.beginPath();ctx.arc(x,y,4.8*m,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(x,y,1.8*m,0,Math.PI*2);ctx.fill();ctx.fillStyle='#38bdf8';ctx.globalAlpha=.72;ctx.beginPath();ctx.arc(tip[0],tip[1],2.6*m,0,Math.PI*2);ctx.fill();
+    }else{ctx.fillStyle='#fff';ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.8*d;ctx.beginPath();ctx.arc(x,y,11.5*m,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#2563eb';ctx.beginPath();ctx.arc(x,y,4.8*m,0,Math.PI*2);ctx.fill()}
+    ctx.restore();
+  }
+}
+mapImage.onload=resizeMap;window.addEventListener('resize',resizeMap);
+let stream=null, session=null, t0=0, motion=[], orientation=[], imuTimer=null, frameTimer=null, statusTimer=null;
+const logHistory=[];
+let frameBusy=false, imuBusy=false, imuInFlight=null, nFrames=0, nLocalFrames=0, localFps=0, localFpsAt=0, localFpsCount=0, absolutePending=false;
+const ABSOLUTE_FIX_INTERVAL_MS=2000;
+let localLoopActive=false, localVideoCallback=null, cvReadyPromise=null;
+const localCanvas=document.createElement('canvas'), localCtx=localCanvas.getContext('2d');
+const localFlow={prevGray:null,position:null,lastAbsolute:null,flowMap:[[-1,0],[0,-1]],flowSinceFix:[0,0],pairs:[],initialized:false,points:0,quality:0};
+let lastArTracking=null, arLocalOffset=[0,0];
+const telemetry=$('#telemetry');
+
+function loadOpenCv(){
+  if(cvReadyPromise)return cvReadyPromise;
+  cvReadyPromise=new Promise((resolve,reject)=>{
+    if(window.cv&&window.cv.Mat){resolve(window.cv);return}
+    const script=document.createElement('script');
+    script.async=true;script.src='https://docs.opencv.org/4.x/opencv.js';
+    script.onload=()=>{
+      const ready=()=>window.cv&&window.cv.Mat?resolve(window.cv):reject(Error('OpenCV.js runtime unavailable'));
+      if(window.cv&&window.cv.Mat)ready();
+      else if(window.cv)window.cv.onRuntimeInitialized=ready;
+      else reject(Error('OpenCV.js failed to load'));
+    };
+    script.onerror=()=>reject(Error('OpenCV.js network load failed'));
+    document.head.appendChild(script);
+  });
+  return cvReadyPromise;
+}
+
+function resetLocalFlow(){
+  if(localFlow.prevGray){localFlow.prevGray.delete();localFlow.prevGray=null}
+  localFlow.position=null;localFlow.lastAbsolute=null;localFlow.flowSinceFix=[0,0];localFlow.pairs=[];
+  localFlow.flowMap=[[-1,0],[0,-1]];localFlow.initialized=false;localFlow.points=0;localFlow.quality=0;
+  arLocalOffset=[0,0];
+}
+function median(values){
+  if(!values.length)return 0;const a=values.slice().sort((x,y)=>x-y),mid=Math.floor(a.length/2);
+  return a.length%2?a[mid]:(a[mid-1]+a[mid])/2;
+}
+function robustFlowFromMats(cv,p0,p1,st){
+  const deltas=[],a=p0.data32F,b=p1.data32F,ok=st.data;
+  for(let i=0;i<st.rows;i++)if(ok[i]){
+    deltas.push([b[i*2]-a[i*2],b[i*2+1]-a[i*2+1]]);
+  }
+  if(deltas.length<8)return {dx:0,dy:0,points:deltas.length,quality:0};
+  const mx=median(deltas.map(v=>v[0])),my=median(deltas.map(v=>v[1]));
+  const madX=median(deltas.map(v=>Math.abs(v[0]-mx)))+.000001,madY=median(deltas.map(v=>Math.abs(v[1]-my)))+.000001;
+  const stable=deltas.filter(v=>Math.abs(v[0]-mx)<=4*madX+2&&Math.abs(v[1]-my)<=4*madY+2);
+  const used=stable.length>=6?stable:deltas;
+  return {dx:median(used.map(v=>v[0])),dy:median(used.map(v=>v[1])),points:used.length,quality:used.length/Math.max(deltas.length,1)};
+}
+function applyAbsoluteFix(t){
+  if(!t||!t.localize_success||!Number.isFinite(Number(t.x))||!Number.isFinite(Number(t.y)))return;
+  const x=Number(t.x),y=Number(t.y);
+  if(!localFlow.initialized){
+    localFlow.position=[x,y];localFlow.lastAbsolute=[x,y];localFlow.initialized=true;
+  }else{
+    const drift=Math.hypot(x-localFlow.position[0],y-localFlow.position[1]);
+    const mapDelta=[x-localFlow.lastAbsolute[0],y-localFlow.lastAbsolute[1]];
+    if(Math.hypot(...localFlow.flowSinceFix)>=2&&Math.hypot(...mapDelta)>=1){
+      localFlow.pairs.push({flow:localFlow.flowSinceFix.slice(),map:mapDelta});localFlow.pairs=localFlow.pairs.slice(-8);
+      const xx=localFlow.pairs.reduce((s,p)=>s+p.flow[0]*p.flow[0],0)+1e-6;
+      const yy=localFlow.pairs.reduce((s,p)=>s+p.flow[1]*p.flow[1],0)+1e-6;
+      const xy=localFlow.pairs.reduce((s,p)=>s+p.flow[0]*p.flow[1],0);
+      const mx=localFlow.pairs.reduce((s,p)=>s+p.map[0]*p.flow[0],0),my=localFlow.pairs.reduce((s,p)=>s+p.map[1]*p.flow[1],0);
+      const crossX=localFlow.pairs.reduce((s,p)=>s+p.map[0]*p.flow[1],0),crossY=localFlow.pairs.reduce((s,p)=>s+p.map[1]*p.flow[0],0);
+      const det=xx*yy-xy*xy;
+      if(Math.abs(det)>1e-5)localFlow.flowMap=[[ (mx*yy-crossX*xy)/det, (crossX*xx-mx*xy)/det ],[ (crossY*yy-my*xy)/det, (my*xx-crossY*xy)/det ]];
+    }
+    localFlow.position=drift>120?[x,y]:[.35*localFlow.position[0]+.65*x,.35*localFlow.position[1]+.65*y];
+    localFlow.lastAbsolute=[x,y];
+  }
+  localFlow.flowSinceFix=[0,0];arLocalOffset=[0,0];
+}
+function updateLocalPrediction(flow){
+  if(!localFlow.initialized||flow.points<6)return;
+  const dx=localFlow.flowMap[0][0]*flow.dx+localFlow.flowMap[0][1]*flow.dy;
+  const dy=localFlow.flowMap[1][0]*flow.dx+localFlow.flowMap[1][1]*flow.dy;
+  localFlow.position[0]+=dx;localFlow.position[1]+=dy;localFlow.flowSinceFix[0]+=flow.dx;localFlow.flowSinceFix[1]+=flow.dy;
+  localFlow.points=flow.points;localFlow.quality=flow.quality;
+  const screenScale=Math.max(innerWidth/localCanvas.width,innerHeight/localCanvas.height);
+  // The last server-rendered AR geometry belongs to the previous camera
+  // frame.  Static scene features move by the measured image flow, so move
+  // the overlay in the same screen direction between absolute fixes.
+  arLocalOffset[0]+=flow.dx*screenScale;arLocalOffset[1]+=flow.dy*screenScale;
+  const t=Object.assign({},lastTracking||{}, {mode:'LOCAL_CONTINUOUS',x:localFlow.position[0],y:localFlow.position[1],fusion_mode:'local_flow',absolute_fix:false,localize_success:false,flow_points:flow.points,local_fps:localFps});
+  lastTracking=t;mapPoints.push({x:t.x,y:t.y});if(mapPoints.length>240)mapPoints.shift();drawMap();drawAr(lastArTracking);
+}
+function localTrackFrame(){
+  if(!session||!window.cv||!video.videoWidth)return;
+  const cv=window.cv, w=320, h=Math.max(1,Math.round(w*video.videoHeight/video.videoWidth));
+  localCanvas.width=w;localCanvas.height=h;localCtx.drawImage(video,0,0,w,h);
+  const rgba=cv.matFromImageData(localCtx.getImageData(0,0,w,h)), gray=new cv.Mat();cv.cvtColor(rgba,gray,cv.COLOR_RGBA2GRAY);rgba.delete();
+  let flow={dx:0,dy:0,points:0,quality:0};
+  if(localFlow.prevGray){
+    const p0=new cv.Mat();cv.goodFeaturesToTrack(localFlow.prevGray,p0,300,.01,6);
+    if(p0.rows>=8){
+      const p1=new cv.Mat(),st=new cv.Mat(),err=new cv.Mat();
+      cv.calcOpticalFlowPyrLK(localFlow.prevGray,gray,p0,p1,st,err,new cv.Size(21,21),3,new cv.TermCriteria(cv.TERM_CRITERIA_EPS|cv.TERM_CRITERIA_COUNT,20,.03));
+      flow=robustFlowFromMats(cv,p0,p1,st);p1.delete();st.delete();err.delete();
+    }
+    p0.delete();
+  }
+  if(localFlow.prevGray)localFlow.prevGray.delete();localFlow.prevGray=gray;
+  nLocalFrames++;localFpsCount++;
+  updateLocalPrediction(flow);
+}
+function startLocalTracking(){
+  if(localLoopActive)return;localLoopActive=true;
+  const tick=()=>{
+    if(!localLoopActive)return;
+    localTrackFrame();
+    if(video.requestVideoFrameCallback)localVideoCallback=video.requestVideoFrameCallback(tick);else localVideoCallback=setTimeout(tick,33);
+  };
+  if(video.requestVideoFrameCallback)localVideoCallback=video.requestVideoFrameCallback(tick);else localVideoCallback=setTimeout(tick,33);
+}
+function stopLocalTracking(){
+  localLoopActive=false;
+  if(video.cancelVideoFrameCallback&&typeof localVideoCallback==='number')video.cancelVideoFrameCallback(localVideoCallback);
+  else if(localVideoCallback)clearTimeout(localVideoCallback);
+  localVideoCallback=null;resetLocalFlow();
+}
+
+function resizeAr(){
+  const d=Math.min(devicePixelRatio||1,2);arOverlay.width=Math.max(1,Math.round(innerWidth*d));arOverlay.height=Math.max(1,Math.round(innerHeight*d));
+  arOverlay.style.width=innerWidth+'px';arOverlay.style.height=innerHeight+'px';drawAr(lastArTracking);
+}
+function drawAr(t){
+  const ctx=arOverlay.getContext('2d');if(!ctx)return;const d=Math.min(devicePixelRatio||1,2);ctx.clearRect(0,0,arOverlay.width,arOverlay.height);
+  if(!t||!t.localize_success||!Array.isArray(t.path)||t.path.length<2)return;
+  ctx.save();ctx.translate(arLocalOffset[0]*d,arLocalOffset[1]*d);
+  if(t.ar_world&&((Array.isArray(t.ar_world.carets)&&t.ar_world.carets.length)||(Array.isArray(t.ar_world.ribbon_quads)&&t.ar_world.ribbon_quads.length))){drawPocArV2(ctx,t.ar_world,d);ctx.restore();return}
+  if(t.ar_world&&Array.isArray(t.ar_world.chevrons)&&t.ar_world.chevrons.length){drawWorldAr(ctx,t.ar_world,d);ctx.restore();return}
+  ctx.restore();
+}
+function drawWorldAr(ctx,a,d){
+  // Project navigate_indoor's world-space chevrons with the same camera pose
+  // that produced the localization. The CSS video uses object-fit:cover, so
+  // apply the matching crop transform from uploaded-frame pixels to screen.
+  const K=a.K||[], wh=a.imgWH||[];const R=a.R||[], tv=a.t||[];
+  if(K.length<4||wh.length<2||R.length<3||tv.length<3)return;
+  const iw=Number(wh[0]),ih=Number(wh[1]),w=innerWidth*d,h=innerHeight*d;
+  const scale=Math.max(w/iw,h/ih),ox=(w-iw*scale)/2,oy=(h-ih*scale)/2;
+  const project=p=>{const x=Number(p[0]),y=Number(p[1]),z=Number(p[2]);
+    const cx=R[0][0]*x+R[0][1]*y+R[0][2]*z+tv[0];
+    const cy=R[1][0]*x+R[1][1]*y+R[1][2]*z+tv[1];
+    const cz=R[2][0]*x+R[2][1]*y+R[2][2]*z+tv[2];
+    if(!(cz>0.05))return null;return [ox+(K[0]*cx/cz+K[2])*scale,oy+(K[1]*cy/cz+K[3])*scale];};
+  ctx.save();ctx.lineJoin='round';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=5*d;
+  (a.chevrons||[]).forEach((poly,i)=>{const pts=poly.map(project);if(pts.some(p=>!p))return;
+    ctx.globalAlpha=Number.isFinite(Number((a.alphas||[])[i]))?Number((a.alphas||[])[i]):.9;
+    ctx.fillStyle='#20d9ff';ctx.strokeStyle='#b8f5ff';ctx.lineWidth=2*d;ctx.beginPath();
+    pts.forEach((p,j)=>j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.stroke();});
+  ctx.restore();
+}
+function drawPocArV2(ctx,a,d){
+  const K=a.K||[],wh=a.imgWH||[],R=a.R||[],tv=a.t||[];
+  if(K.length<4||wh.length<2||R.length<3||tv.length<3)return;
+  const iw=Number(wh[0]),ih=Number(wh[1]),w=innerWidth*d,h=innerHeight*d,scale=Math.max(w/iw,h/ih),ox=(w-iw*scale)/2,oy=(h-ih*scale)/2;
+  const project=p=>{const x=Number(p[0]),y=Number(p[1]),z=Number(p[2]);const cx=R[0][0]*x+R[0][1]*y+R[0][2]*z+tv[0],cy=R[1][0]*x+R[1][1]*y+R[1][2]*z+tv[1],cz=R[2][0]*x+R[2][1]*y+R[2][2]*z+tv[2];if(!(cz>0.05))return null;return [ox+(K[0]*cx/cz+K[2])*scale,oy+(K[1]*cy/cz+K[3])*scale]};
+  const fillPoly=(pts,fill,stroke,alpha,width)=>{const uv=pts.map(project);if(uv.some(p=>!p))return;ctx.globalAlpha=alpha;ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width*d;ctx.beginPath();uv.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.stroke()};
+  ctx.save();ctx.lineJoin='round';ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=4*d;
+  const depthAlpha=metres=>metres<=.9?0:metres<1.3?(metres-.9)/.4:metres>6?Math.max(0,1-(metres-6)/7):1;
+  const metresPerUnit=Number(a.metres_per_unit)||1;
+  (a.ribbon_quads||[]).forEach(q=>{const alpha=depthAlpha(Number(q.depth)*metresPerUnit);fillPoly(q.points,'#3cb4fa','#0a5a96',alpha*.14,1)});
+  (a.ribbon_edges||[]).forEach(edge=>{const uv=edge.map(project);if(uv.some(p=>!p))return;ctx.globalAlpha=.22;ctx.strokeStyle='#0a5a96';ctx.lineWidth=2*d;ctx.beginPath();uv.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()});
+  (a.carets||[]).forEach((caret,i)=>fillPoly(caret,'#b4ecff','#17698c',Math.max(.05,Math.min(1,Number((a.alphas||[])[i]??1)*.92)),2));
+  ctx.restore();
+}
+window.addEventListener('resize',resizeAr);resizeAr();
+
+function log(x){
+  const value=typeof x==='string'?x:JSON.stringify(x,null,2);
+  logHistory.push(`[${new Date().toLocaleTimeString()}] ${value}`);
+  while(logHistory.length>10)logHistory.shift();
+  output.textContent=logHistory.join('\n\n');
+  output.scrollTop=output.scrollHeight;
+}
+async function grant(){
+  // These permission requests must be *invoked synchronously* from the
+  // button click.  Calling getUserMedia() and awaiting it first loses the
+  // user-gesture context on iOS Safari and causes NotAllowedError.
+  const motionPermission = typeof DeviceMotionEvent?.requestPermission==='function'
+    ? DeviceMotionEvent.requestPermission() : Promise.resolve('granted');
+  const orientationPermission = typeof DeviceOrientationEvent?.requestPermission==='function'
+    ? DeviceOrientationEvent.requestPermission() : Promise.resolve('granted');
+  const landscapeLock = screen.orientation?.lock
+    ? screen.orientation.lock('landscape').catch(()=>null) : Promise.resolve(null);
+  const cameraPermission = navigator.mediaDevices.getUserMedia({video:{
+    facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720},
+    aspectRatio:{ideal:16/9}
+  },audio:false});
+  const [motionResult, orientationResult, cameraStream] = await Promise.all([
+    motionPermission, orientationPermission, cameraPermission, landscapeLock
+  ]);
+  if(motionResult!=='granted') throw Error('motion permission denied');
+  if(orientationResult!=='granted') throw Error('orientation permission denied');
+  stream=cameraStream;
+  video.srcObject=stream; video.style.display='block';
+  sensorsGranted=true;updateStartEnabled(); status.textContent='Ready'; status.className='ok';
+}
+function now(){return performance.now()-t0}
+function onMotion(e){
+  const r=e.rotationRate||{}, a=e.accelerationIncludingGravity||{};
+  motion.push({t_ms:now(),dt_s:(e.interval||16.67)/1000,gyro_dps:[r.alpha||0,r.beta||0,r.gamma||0],accel_mps2:[a.x||0,a.y||0,a.z||0]});
+}
+function onOrientation(e){
+  if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  orientation.push({t_ms:now(),alpha:e.alpha,beta:e.beta,gamma:e.gamma,absolute:!!e.absolute});
+}
+async function flush(){
+  if(imuBusy)return imuInFlight;
+  if(!session||(!motion.length&&!orientation.length))return null;
+  const m=motion,o=orientation; motion=[];orientation=[];
+  imuBusy=true;
+  imuInFlight=(async()=>{
+    try{
+      const r=await fetch(api('/api/imu'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,motion:m,orientation:o})});
+      const data=await jsonResponse(r,'IMU upload'); log(data);
+      // The SR-EKF can produce a prediction between camera fixes.  Update the
+      // map/direction UI from that estimate without re-projecting the last AR
+      // geometry with a stale camera matrix.
+      if(data.tracking&&data.tracking.fusion_mode==='imu_predict')updateTracking(data.tracking,false);
+    }catch(e){
+      motion=m.concat(motion);orientation=o.concat(orientation);
+      const message=e&&e.message?e.message:String(e);
+      log('IMU upload retry · '+message);
+      status.textContent='IMU upload retry · '+message;status.className='warn';
+    }finally{imuBusy=false;imuInFlight=null}
+  })();
+  return imuInFlight;
+}
+async function sendFrame(){
+  if(!session||frameBusy||!video.videoWidth)return; frameBusy=true;
+  absolutePending=true;
+  status.textContent='Loading keyframes / visual model...';status.className='warn';
+  try{
+    const w=640;
+    const portrait=video.videoHeight>video.videoWidth;
+    const h=portrait ? Math.round(w*video.videoWidth/video.videoHeight) : Math.round(video.videoHeight*w/video.videoWidth);
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    if(portrait){
+      // Some mobile browsers keep the track portrait even after the user
+      // rotates the phone. Rotate the uploaded frame to match the landscape
+      // mapping database.
+      const tmp=document.createElement('canvas');tmp.width=video.videoWidth;tmp.height=video.videoHeight;
+      tmp.getContext('2d').drawImage(video,0,0);
+      ctx.save();ctx.translate(w,0);ctx.rotate(Math.PI/2);
+      ctx.drawImage(tmp,0,0,h,w);ctx.restore();
+    }else{
+      ctx.drawImage(video,0,0,w,h);
+    }
+    const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.58));
+    const fd=new FormData();fd.append('session',session);fd.append('t_ms',String(now()));fd.append('frame',blob,'frame.jpg');
+    const r=await fetch(api('/api/frame'),{method:'POST',body:fd});
+    const d=await jsonResponse(r,'absolute frame');
+    nFrames++;absolutePending=false;if(d.tracking)updateTracking(d.tracking)
+  }catch(e){
+    const message=e&&e.message?e.message:String(e);
+    log('Visual fix failed: '+message);
+    status.textContent='Visual fix failed: '+message;status.className='warn';
+  }finally{frameBusy=false}
+}
+function updateTracking(t,renderAr=true){
+  lastTracking=t;
+  if(t.localize_success)applyAbsoluteFix(t);
+  if(renderAr&&t.localize_success)lastArTracking=t;
+  if(t.orientation!=null&&Number.isFinite(Number(t.orientation)))lastHeadingDeg=Number(t.orientation);
+  if(Array.isArray(t.path))mapRoute=t.path;
+  if(t.destination_coords&&Number.isFinite(Number(t.destination_coords.x))&&Number.isFinite(Number(t.destination_coords.y))){
+    mapDestination={x:Number(t.destination_coords.x),y:Number(t.destination_coords.y)};
+  }
+  if(t.x!=null&&t.y!=null){
+    mapPoints.push({x:Number(t.x),y:Number(t.y)});if(mapPoints.length>240)mapPoints.shift();drawMap();
+  }
+  if(renderAr&&t.localize_success)drawAr(t);drawMap();
+  const fix=t.localize_success?'FIX':'tracking';
+  status.textContent=fix+' · '+(t.mode||'')+' · frames '+nFrames;
+  if(t.localize_success&&t.nav_text){
+    const text=String(t.nav_text), key=text.toLowerCase();
+    const iconPath=key.includes('left')
+      ? 'M20 20v-7a4 4 0 0 0-4-4H4M9 14 4 9l5-5'
+      : key.includes('right')
+        ? 'M4 20v-7a4 4 0 0 1 4-4h12M15 14l5-5-5-5'
+        : key.includes('uturn')
+          ? 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5'
+          : 'M5 12 12 5l7 7M12 19V5';
+    directionText.textContent=key.includes('straight')?'Go Straight':text;
+    directionIcon.innerHTML='<path d="'+iconPath+'"></path>';
+    directionWrap.style.display='flex';
+  }else{
+    directionWrap.style.display='none';
+  }
+  log({mode:t.mode,x:t.x,y:t.y,heading:t.orientation,nav:t.nav_text,relative_bearing:t.relative_bearing,localize_success:t.localize_success,localize_ms:t.localize_ms});
+}
+async function start(){
+  const r=await fetch(api('/api/session/start'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_agent:navigator.userAgent,floor_id:selectedFloor,destination:activeDestination})});
+  const d=await jsonResponse(r,'session start'); session=d.session;t0=performance.now();nFrames=0;
+  logHistory.length=0;log({event:'session_started',session,floor:selectedFloor,destination:activeDestination});
+  telemetry.style.display='block';
+  floorSelect.disabled=true;
+  window.addEventListener('devicemotion',onMotion);window.addEventListener('deviceorientation',onOrientation);
+  window.addEventListener('deviceorientationabsolute',onOrientation);
+  resetLocalFlow();localFpsAt=performance.now();localFpsCount=0;startLocalTracking();
+  if(!cvReadyPromise)loadOpenCv().catch(e=>{status.textContent='Local tracker unavailable: '+e;status.className='warn'});
+  else cvReadyPromise.catch(e=>{status.textContent='Local tracker unavailable: '+e;status.className='warn'});
+  imuTimer=setInterval(flush,500);frameTimer=setInterval(sendFrame,ABSOLUTE_FIX_INTERVAL_MS);statusTimer=setInterval(()=>{
+    if(!session)return;
+    const nowMs=performance.now();if(nowMs-localFpsAt>=1000){localFps=localFpsCount*1000/(nowMs-localFpsAt);localFpsCount=0;localFpsAt=nowMs}
+    if(absolutePending&&nFrames===0)status.textContent='Loading keyframes / visual model... · local '+localFps.toFixed(0)+' FPS';
+    else status.textContent='Tracking · local '+localFps.toFixed(0)+' FPS · absolute '+nFrames;
+  },1000);
+  status.textContent='Loading keyframes / visual model...';status.className='warn';sendFrame();
+  $('#grant').disabled=true;$('#start').disabled=true;$('#stop').disabled=false;status.textContent='Recording';status.className='ok';
+}
+async function stop(){
+  if(!session)return;clearInterval(imuTimer);clearInterval(frameTimer);clearInterval(statusTimer);
+  stopLocalTracking();lastArTracking=null;
+  window.removeEventListener('devicemotion',onMotion);window.removeEventListener('deviceorientation',onOrientation);window.removeEventListener('deviceorientationabsolute',onOrientation);
+  await flush();const sid=session;session=null;directionWrap.style.display='none';drawAr(null);
+  const r=await fetch(api('/api/session/stop'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:sid})});const result=await jsonResponse(r,'session stop',{allowNonJsonOnSuccess:true});log(result.warning||result);status.textContent='Saved';status.className='ok';floorSelect.disabled=false;$('#stop').disabled=true;updateStartEnabled();
+}
+$('#grant').onclick=()=>grant().catch(e=>{status.textContent=String(e);status.className='warn'});
+$('#start').onclick=()=>start().catch(e=>{status.textContent=String(e);status.className='warn'});
+$('#stop').onclick=()=>stop().catch(e=>{status.textContent=String(e);status.className='warn'});
+</script>
+</html>

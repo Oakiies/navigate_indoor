@@ -1,0 +1,7 @@
+{
+  "session": "v2_wrapper_test",
+  "started": "2026-08-26T13:01:37.545915",
+  "user_agent": "",
+  "destination": "508",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

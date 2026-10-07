@@ -1,0 +1,7 @@
+{
+  "session": "mobile_20260826_130223_487ed8",
+  "started": "2026-08-26T13:02:23.083492",
+  "user_agent": "codex-ui-test",
+  "destination": "508",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "session": "mobile_20260822_224005_73a3f3",
+  "motion_count": 1399,
+  "orientation_count": 1399,
+  "frame_count": 36,
+  "position_local_m": [
+    -964.6782,
+    1226.8732,
+    -3104.7278
+  ],
+  "attitude_deg": [
+    -85.23,
+    -104.41,
+    -93.19
+  ],
+  "innovation": 16.369,
+  "measurement_weight": 0.02,
+  "min_cov_eigenvalue": 0.002340407114999966,
+  "tracking": {
+    "mode": "RELOCALIZE_REQUESTED",
+    "x": 0.24293620955267411,
+    "y": 1.291785156635097,
+    "drift_px": null,
+    "flow_points": 0,
+    "fix_count": 2,
+    "correction_count": 0,
+    "relocalize_count": 2,
+    "inliers": 0,
+    "reproj_error": null,
+    "absolute_mode": "RELOCALIZE_FAILED",
+    "absolute_drift_px": null,
+    "absolute_inliers": 0,
+    "localize_attempted": true,
+    "localize_success": false,
+    "localize_ms": 6.4
+  },
+  "saved_to": "D:\\wayfindar\\navigate_indoor\\poc_sqrtvins\\mobile_recordings\\mobile_20260822_224005_73a3f3"
+}

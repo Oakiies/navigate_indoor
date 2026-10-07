@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "floor1": {
+      "path": "D:\\wayfindar\\visualize\\data\\test-queries\\label_floor1\\ground_truth_floor1.json",
+      "sha256": "b6a42f10398b6168f3e57bed09cd6db1dd0c6bbea46a0f16220487001808caa5",
+      "mtime_ns": 1790858663745133200,
+      "size_bytes": 24373,
+      "floor_id": "floor1",
+      "row_count": 40
+    }
+  }
+}

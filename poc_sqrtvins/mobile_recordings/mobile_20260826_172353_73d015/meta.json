@@ -1,0 +1,8 @@
+{
+  "session": "mobile_20260826_172353_73d015",
+  "started": "2026-08-26T17:23:53.012886",
+  "user_agent": "codex-diagnostic",
+  "floor_id": "floor5",
+  "destination": "",
+  "note": "POC: MegaLoc/SuperPoint/LightGlue/PnP visual pose fused into SquareRootEKF"
+}

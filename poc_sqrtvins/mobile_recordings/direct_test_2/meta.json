@@ -1,0 +1,7 @@
+{
+  "session": "direct_test_2",
+  "started": "2026-08-26T12:44:45.544126",
+  "user_agent": "",
+  "destination": "508",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}

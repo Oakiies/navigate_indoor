@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>Main Localizer Only</title>
+<style>
+  :root{color-scheme:dark;font:15px system-ui,sans-serif;color:#e7edf7}
+  body{margin:0;height:100dvh;overflow:hidden;background:#000}
+  button{border:0;border-radius:10px;padding:12px 14px;margin:3px;background:#2563eb;color:#fff;font-weight:650}
+  button:disabled{background:#344154;color:#8491a3}.stop{background:#b83248}
+  video{position:fixed;inset:0;z-index:0;width:100vw;height:100dvh;object-fit:cover;background:#000}
+  .title,.controls,.telemetry,.map-panel{position:fixed;z-index:5;background:rgba(11,20,32,.84);backdrop-filter:blur(8px);border:1px solid #405576;border-radius:12px}
+  .title{top:10px;left:12px;padding:9px 12px;text-shadow:0 1px 3px #000}
+  .title h1{font-size:18px;margin:0}.title p{font-size:12px;color:#c0cada;margin:2px 0 0}
+  .controls{top:64px;left:12px;padding:8px}
+  .map-panel{top:12px;right:12px;width:min(31vw,280px);padding:8px}
+  .muted{color:#b6c4d8;font-size:12px}.map-wrap{position:relative;width:100%;aspect-ratio:1;background:#0a0f18;border:1px solid #314973;border-radius:8px;overflow:hidden;margin-top:5px}
+  #map-image{width:100%;height:100%;display:block;object-fit:contain}#trail{position:absolute;inset:0;width:100%;height:100%}
+  #marker{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#ff3b6b;border:3px solid #fff;box-shadow:0 0 0 5px #ff3b6b40;display:none}
+  .telemetry{left:12px;bottom:12px;width:auto;max-width:230px;padding:6px 9px;opacity:.88}
+  .telemetry .muted{display:none}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#b9d5ff;margin:0;line-height:1.2}
+</style>
+<body>
+  <div class="title"><h1>Main Localizer Only</h1><p>poc_hor · camera localization · no IMU / no continuous tracking</p></div>
+  <div class="controls">
+    <button id="grant">1. Grant camera</button><button id="start" disabled>2. Start localize</button><button id="stop" class="stop" disabled>Stop</button>
+    <div id="status" class="muted">Waiting for camera permission</div>
+  </div>
+  <div class="map-panel"><div class="muted">Main localizer map · poc_hor</div><div class="map-wrap"><img id="map-image" alt="poc_hor map"><canvas id="trail"></canvas><div id="marker"></div></div></div>
+  <video id="video" autoplay playsinline muted></video>
+  <div class="telemetry"><div class="muted">Localization result</div><pre id="output">No session yet</pre></div>
+<script>
+const $=s=>document.querySelector(s),video=$('#video'),status=$('#status'),output=$('#output'),map=$('#map-image'),trail=$('#trail'),marker=$('#marker');
+const token=new URLSearchParams(location.search).get('k')||'',api=p=>token?p+(p.includes('?')?'&':'?')+'k='+encodeURIComponent(token):p;
+map.src=api('/map.png');let stream=null,session=null,busy=false,frames=0,lastSendAt=null,points=[],canvas=document.createElement('canvas');
+function resize(){const r=map.getBoundingClientRect(),d=devicePixelRatio||1;trail.width=r.width*d;trail.height=r.height*d;trail.style.width=r.width+'px';trail.style.height=r.height+'px';draw()}
+function draw(){const c=trail.getContext('2d');c.clearRect(0,0,trail.width,trail.height);if(!points.length||!map.naturalWidth)return;const sx=trail.width/map.naturalWidth,sy=trail.height/map.naturalHeight;c.strokeStyle='#ff3b6b';c.lineWidth=3*(devicePixelRatio||1);c.beginPath();points.forEach((p,i)=>i?c.lineTo(p.x*sx,p.y*sy):c.moveTo(p.x*sx,p.y*sy));c.stroke()}
+map.onload=resize;addEventListener('resize',resize);
+async function grant(){
+  stream=await navigator.mediaDevices.getUserMedia({video:{
+    facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},
+    aspectRatio:{ideal:16/9},resizeMode:{ideal:'none'}
+  },audio:false});
+  const track=stream.getVideoTracks()[0],caps=track.getCapabilities?track.getCapabilities():{},settings=track.getSettings?track.getSettings():{};
+  // A browser may select a digital/ultra-wide crop. Prefer the normal 1x
+  // camera view when the device exposes a zoom constraint.
+  if(caps.zoom){const z=Math.max(Number(caps.zoom.min||1),Math.min(1,Number(caps.zoom.max||1)));try{await track.applyConstraints({advanced:[{zoom:z}]})}catch(e){}}
+  const s=track.getSettings?track.getSettings():settings;
+  video.srcObject=stream;$('#start').disabled=false;
+  status.textContent='Ready · '+(s.width||'?')+'×'+(s.height||'?')+' · zoom '+(s.zoom??'n/a');
+  output.textContent='Camera ready · '+(s.width||'?')+'×'+(s.height||'?')+' · zoom '+(s.zoom??'n/a');
+}
+async function send(){if(!session||busy||!video.videoWidth)return;busy=true;const started=performance.now(),interval=lastSendAt==null?null:started-lastSendAt;lastSendAt=started;try{const w=640,portrait=video.videoHeight>video.videoWidth,h=portrait?Math.round(w*video.videoWidth/video.videoHeight):Math.round(video.videoHeight*w/video.videoWidth);canvas.width=w;canvas.height=h;const c=canvas.getContext('2d');if(portrait){const t=document.createElement('canvas');t.width=video.videoWidth;t.height=video.videoHeight;t.getContext('2d').drawImage(video,0,0);c.save();c.translate(w,0);c.rotate(Math.PI/2);c.drawImage(t,0,0,h,w);c.restore()}else c.drawImage(video,0,0,w,h);const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.58)),fd=new FormData();fd.append('session',session);fd.append('t_ms',String(performance.now()));fd.append('frame',blob,'frame.jpg');const r=await fetch(api('/api/localize-frame'),{method:'POST',body:fd}),d=await r.json();if(!r.ok)throw Error(d.error||r.status);const clientMs=performance.now()-started;frames++;d.tracking.client_total_ms=Number(clientMs.toFixed(1));d.tracking.frame_interval_ms=interval==null?null:Number(interval.toFixed(1));console.log('[localize]',{frame:frames,interval_ms:d.tracking.frame_interval_ms,localize_ms:d.tracking.localize_ms,server_total_ms:d.tracking.server_total_ms,client_total_ms:d.tracking.client_total_ms});update(d.tracking)}catch(e){status.textContent='Error: '+e}finally{busy=false}}
+function update(t){if(t.x!=null&&t.y!=null){points.push({x:t.x,y:t.y});if(points.length>120)points.shift();draw();const sx=map.clientWidth/map.naturalWidth,sy=map.clientHeight/map.naturalHeight;const x=Math.max(8,Math.min(map.naturalWidth-8,t.x)),y=Math.max(8,Math.min(map.naturalHeight-8,t.y));marker.style.left=x*sx+'px';marker.style.top=y*sy+'px';marker.style.display='block';status.textContent=(t.success?'LOCALIZED':'APPROX RETRIEVAL')+' · frame '+frames;output.textContent=(t.success?'LOCALIZED':'APPROX')+' · x '+Number(t.x).toFixed(0)+' · y '+Number(t.y).toFixed(0)+' · '+(t.server_total_ms??t.localize_ms)+'ms'}else status.textContent='LOCALIZE FAILED · no candidate · frame '+frames;output.textContent='No position · frame '+frames}
+async function start(){const r=await fetch(api('/api/session/start'),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),d=await r.json();if(!r.ok)throw Error(d.error||r.status);session=d.session;frames=0;lastSendAt=null;$('#grant').disabled=true;$('#start').disabled=true;$('#stop').disabled=false;status.textContent='Localizing… · every 1.5s';window.timer=setInterval(send,1500);send()}
+async function stop(){if(!session)return;clearInterval(window.timer);const sid=session;session=null;await fetch(api('/api/session/stop'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:sid})});status.textContent='Stopped';$('#stop').disabled=true;$('#start').disabled=false}
+$('#grant').onclick=()=>grant().catch(e=>status.textContent=String(e));$('#start').onclick=()=>start().catch(e=>status.textContent=String(e));$('#stop').onclick=()=>stop();
+</script>
+</html>

@@ -1,0 +1,11 @@
+{
+  "floor": "floor5",
+  "n": 38,
+  "success_rate": 1.0,
+  "median_payload_kb": 108.4619140625,
+  "mean_payload_kb": 108.41709498355263,
+  "median_client_rtt_ms": 157.91600000011385,
+  "median_server_time_ms": 148.10319999742205,
+  "median_overhead_ms": 8.631100005004555,
+  "p90_client_rtt_ms": 185.67809999512974
+}

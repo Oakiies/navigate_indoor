@@ -1,0 +1,8 @@
+{
+  "session": "mobile_20260826_152355_90621e",
+  "started": "2026-08-26T15:23:55.809960",
+  "user_agent": "multi-floor-check",
+  "floor_id": "floor1",
+  "destination": "111",
+  "note": "camera frames + browser IMU; visual metric pose not yet fused"
+}
